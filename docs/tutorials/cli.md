@@ -113,7 +113,7 @@ These are the settings of the **Train Model** panel of the GUI, and the
 | `umap_events` | 1000 | events sampled from each file for training |
 | `n_neighbors` | 50 | size of the neighbourhood UMAP looks at |
 | `umap_min_dist` | 0.0 | how tightly UMAP packs points together |
-| `nn_non_blank` / `nn_blank` | 25 / 20 | how many of an event's 50 nearest neighbours must have its label for the event to be kept |
+| `nn_non_blank` / `nn_blank` | 25 / 20 | how many of an event's 49 nearest neighbours (in the UMAP embedding) must have its label for the event to be kept |
 | `scaling_constant` | 150 | constant of the arcsinh transformation |
 | `folds` | 0 | number of cross-validation folds; 0 trains on 80% of the events and validates on 20% |
 | `epochs`, `batch_size`, `early_stopping_patience` | 50, 32, 10 | neural network training |
