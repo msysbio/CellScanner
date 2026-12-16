@@ -27,20 +27,14 @@ Files taken from: https://flowrepository.org/public_experiment_representations/4
 
 ## Tricks for the `config.yml` file
 
-To give an example of how to fill in the `config.yml` file, we keep the same files 
-under different folders specifying what they stand for:
-
-- `blanks`
-- `monocultures`
-- `cocultures`
-
-You can now set 
+If you keep the blanks, monocultures and co-cultures in separate folders,
+for instance `blanks`, `monocultures` and `cocultures`, you can set 
 
 ```yaml
 blank_files:
   directories:
     - directory:
-        path: ./Testfiles/banks
+        path: ./Testfiles/blanks
         filenames:
 ```
 
