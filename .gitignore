@@ -11,3 +11,8 @@ docs/autoapi/
 .docs-venv/
 
 CS2TutorialFiles/
+
+# Python packaging
+build/
+dist/
+*.egg-info/

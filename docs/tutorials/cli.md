@@ -4,7 +4,7 @@ Command Line Interface
 
 ## Introduction
 
-Everything you can do in the [GUI](./gui.md) you can also do from the command line, with `CellscannerCLI.py`.
+Everything you can do in the [GUI](./gui.md) you can also do from the command line, with the `cellscanner` command.
 The command line interface (CLI) reads all its settings from a single configuration file (`config.yml`), which makes it
 convenient for servers and clusters without a display, for running many analyses in a row,
 and for keeping an exact record of the settings behind a result.
@@ -20,7 +20,7 @@ For installing CellScanner, see [Installation](./install.md).
 To check that everything works, run from the root folder of the repository:
 
 ```bash
-python cellscanner/CellscannerCLI.py --version
+cellscanner --version
 ```
 
 
@@ -193,7 +193,7 @@ that names the events meeting its threshold.
 From the root folder of the repository:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c my_config.yml
+cellscanner -c my_config.yml
 ```
 
 CellScanner first checks that the gating channels exist in your files, then trains the model
@@ -210,7 +210,7 @@ Add `--dry-run` to check the configuration and input files and see what would be
 without training anything:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c my_config.yml --dry-run
+cellscanner -c my_config.yml --dry-run
 ```
 
 ### Correcting for misclassification
@@ -224,7 +224,7 @@ monocultures predicted with the same model. The raw counts are not changed. See 
 `name=value` sets a parameter's `value`; `name.key=value` sets another of its keys:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c my_config.yml --set seed=7 --set nn_blank=15 --set stain1_train.value=5000
+cellscanner -c my_config.yml --set seed=7 --set nn_blank=15 --set stain1_train.value=5000
 ```
 
 The changed settings are recorded in `config_used.yml` and `run_parameters.yml`.
@@ -259,7 +259,7 @@ Any other columns, such as `timepoint`, `condition` or `notes`, are kept. Excel'
 Give the sample sheet with `--samples`, or as `samples: path:` in the configuration file:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c my_config.yml --samples samples.csv
+cellscanner -c my_config.yml --samples samples.csv
 ```
 
 CellScanner checks the sheet before running: missing files, duplicate rows, a monoculture with more than one species,
@@ -273,7 +273,7 @@ A batch run does this automatically: it splits a sample sheet into groups and tr
 separately, in its own folder.
 
 ```bash
-python cellscanner/CellscannerCLI.py -c my_config.yml --batch samples.csv --group-by timepoint condition
+cellscanner -c my_config.yml --batch samples.csv --group-by timepoint condition
 ```
 
 - `--group-by` names sample-sheet columns that split the samples, e.g. `timepoint` and `condition`.
@@ -335,7 +335,7 @@ in the configuration file, refer to the files as `/media/...`, and leave `output
 
 ```bash
 docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media hariszaf/cell_scanner \
-    python CellscannerCLI.py -c /media/my_config.yml
+    cellscanner -c /media/my_config.yml
 ```
 
 `--user` makes the result files belong to you rather than to root.

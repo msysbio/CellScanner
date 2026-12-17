@@ -16,23 +16,31 @@ git clone https://github.com/msysbio/CellScanner.git
 cd CellScanner
 conda create -n cellscanner python=3.12.2
 conda activate cellscanner
-pip install -r requirements.txt
+pip install -e ".[gui]"
 ```
 
-Then, from the root folder of the repository, start the GUI:
+`pip install -e ".[gui]"` installs CellScanner with its dependencies and the commands `cellscanner` (command line)
+and `cellscanner-gui` (graphical interface). `-e` keeps it linked to the folder you cloned, so a `git pull` updates it
+without reinstalling. For the command line only, without PyQt5, use `pip install -e .`.
+
+Then start the GUI, from any folder:
 
 ```bash
-python cellscanner/Cellscanner.py
+cellscanner-gui
 ```
 
 or use the command line interface (see the [CLI tutorial](./cli.md)):
 
 ```bash
-python cellscanner/CellscannerCLI.py -c config.yml
+cellscanner -c config.yml
 ```
 
 The GUI is a PyQt5 app and needs a desktop session to open its window (on Linux, an X11 or Wayland session).
-The CLI does not.
+The CLI does not. Without an output folder set, the CLI writes its results to the folder you run it from,
+and the GUI to `CellScanner_results` in your home folder.
+
+Running the files directly, as `python cellscanner/Cellscanner.py` and `python cellscanner/CellscannerCLI.py`
+from the repository folder, works too.
 
 ### Windows
 
@@ -45,17 +53,17 @@ git clone https://github.com/msysbio/CellScanner.git
 cd CellScanner
 conda create -n cellscanner python=3.12.2
 conda activate cellscanner
-pip install -r requirements.txt
+pip install -e ".[gui]"
 ```
 
 Start the GUI or the CLI from the root folder of the repository (note the `\` in the paths):
 
 ```bash
-python cellscanner\Cellscanner.py
+cellscanner-gui
 ```
 
 ```bash
-python cellscanner\CellscannerCLI.py -c config.yml
+cellscanner -c config.yml
 ```
 
 Run CellScanner directly in Windows like this rather than in WSL: Windows shows the GUI window itself,
@@ -85,7 +93,7 @@ CellScanner reads its inputs from there and writes its results back to it.
 **CLI** (on any system; in the configuration file, refer to your files as `/media/...`):
 
 ```bash
-docker run --rm -v ./Testfiles:/media hariszaf/cell_scanner python CellscannerCLI.py -c /media/config.yml
+docker run --rm -v ./Testfiles:/media hariszaf/cell_scanner cellscanner -c /media/config.yml
 ```
 
 On Linux, add `--user $(id -u):$(id -g)` so that the result files belong to you rather than to root.

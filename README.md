@@ -19,7 +19,7 @@ git clone https://github.com/msysbio/CellScanner.git
 cd CellScanner
 conda create -n cellscanner python=3.12.2
 conda activate cellscanner
-pip install -r requirements.txt
+pip install -e ".[gui]"
 ```
 
 To run CellScanner with its GUI, you may now run:
@@ -27,8 +27,7 @@ To run CellScanner with its GUI, you may now run:
 ```bash
 # Always remember to activate your conda environment, if you set one for CellScanner
 conda activate cellscanner
-# If `python` returns an error message that is not there, try with `python3` instead
-python cellscanner/Cellscanner.py
+cellscanner-gui
 ```
 
 This will pop-up CellScanner where you can now import your data, fill in your training parameters and 
@@ -48,7 +47,7 @@ Then start CellScanner from the root folder of the repository:
 
 ```bash
 conda activate cellscanner
-python cellscanner\Cellscanner.py
+cellscanner-gui
 ```
 
 Run it directly in Windows rather than in WSL: Windows shows the GUI window itself.
@@ -85,7 +84,7 @@ Once your configuration file is ready, you may run CellScanner CLI :
 
 ```bash
 conda activate cellscanner
-python cellscanner/CellscannerCLI.py --config config.yml
+cellscanner --config config.yml
 ```
 
 
@@ -118,12 +117,12 @@ in the container: CellScanner reads its inputs from there and writes its finding
 (`/media/...`) for the input files in it:
 
   ```bash
-  docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media hariszaf/cell_scanner python CellscannerCLI.py -c /media/config.yml
+  docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media hariszaf/cell_scanner cellscanner -c /media/config.yml
   ```
 
 `--user` makes the output files belong to you rather than to root (Linux). In Windows PowerShell, leave it out and
 write the folder as `-v ${PWD}\Testfiles:/media`.
-Use `python CellscannerCLI.py --version` to check which CellScanner version an image contains.
+Use `cellscanner --version` to check which CellScanner version an image contains.
 
 **Building the image** (tagged with the version in `cellscanner/scripts/__init__.py`):
 

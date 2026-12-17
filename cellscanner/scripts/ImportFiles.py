@@ -29,7 +29,12 @@ from PyQt5.QtWidgets import (
 )
 
 from .GUIhelpers import LabeledSpinBox, _GuiMessages, button_style, load_fcs_file
-from .helpers import get_app_dir, get_channels, load_model_from_files, time_based_dir
+from .helpers import (
+    default_output_dir,
+    get_channels,
+    load_model_from_files,
+    time_based_dir,
+)
 
 """
 Authors:
@@ -52,7 +57,7 @@ class ImportFilePanel(QWidget):
 
         # Working directory for copies
         self.working_directory = time_based_dir(
-            base_path=get_app_dir(), prefix="working_files"
+            base_path=default_output_dir(), prefix="working_files"
         )
         os.makedirs(
             self.working_directory, exist_ok=True
@@ -105,7 +110,7 @@ class ImportFilePanel(QWidget):
 
         # Button for output dir
         if os.getcwd() != "/app":
-            self.output_dir = get_app_dir()
+            self.output_dir = default_output_dir()
             outdir_layout = QHBoxLayout()
             self.output_dir_button = QPushButton("Set output directory", self)
             self.output_dir_button.setStyleSheet(

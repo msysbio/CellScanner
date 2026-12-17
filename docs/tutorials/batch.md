@@ -35,10 +35,10 @@ run from the root folder of the CellScanner repository with the environment acti
 
 ```bash
 conda activate cellscanner
-python cellscanner/CellscannerCLI.py --version
+cellscanner --version
 ```
 
-On Windows, write paths with `\` (e.g. `cellscanner\CellscannerCLI.py`).
+The commands are the same on Windows; there, you can write paths with `\` as well.
 
 
 ## Prepare your data and settings
@@ -101,7 +101,7 @@ Compare the medium, staining, acquisition settings and background of both time p
 ## Check the sample sheet
 
 ```bash
-python cellscanner/CellscannerCLI.py -c experiments/experiment01/settings.yml \
+cellscanner -c experiments/experiment01/settings.yml \
     --batch experiments/experiment01/samples.csv --group-by timepoint condition --dry-run
 ```
 
@@ -123,7 +123,7 @@ is what you use to rerun only that group (see *Rerun selected groups* below).
 Remove `--dry-run` and give a results folder:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c experiments/experiment01/settings.yml \
+cellscanner -c experiments/experiment01/settings.yml \
     --batch experiments/experiment01/samples.csv --group-by timepoint condition \
     --output experiments/experiment01/results
 ```
@@ -222,7 +222,7 @@ Read the group's `error.log` first. To rerun some groups, give their names after
 and use a new results folder:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c settings.yml --batch samples.csv --group-by timepoint condition \
+cellscanner -c settings.yml --batch samples.csv --group-by timepoint condition \
     --only T48__C1__BH+BT+FP+RI --output results_rerun
 ```
 
@@ -234,7 +234,7 @@ Look at the blank files and the UMAP plot first; more (different) blank measurem
 If a lower threshold is justified, set it explicitly and note why:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c settings.yml --batch samples.csv --group-by timepoint condition \
+cellscanner -c settings.yml --batch samples.csv --group-by timepoint condition \
     --only T48__C1__BH+BT+FP+RI --set nn_blank=10 --output results_blank10
 ```
 
@@ -255,7 +255,7 @@ Keep the folders of the original run and of the reruns, and note which run you u
 | `--set NAME=VALUE` | change a setting for this run, e.g. `--set nn_blank=10`; repeatable |
 | `--predict-blanks` | also predict the blanks as a control (already on in `settings.yml`) |
 
-`python cellscanner/CellscannerCLI.py --help` lists all options.
+`cellscanner --help` lists all options.
 
 
 ## Try it on the test files
@@ -276,9 +276,9 @@ file,timepoint,kind,species,condition,notes
 The paths start from the sheet's own folder, hence the `../`. Check and run it:
 
 ```bash
-python cellscanner/CellscannerCLI.py -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv \
+cellscanner -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv \
     --group-by timepoint condition --dry-run
-python cellscanner/CellscannerCLI.py -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv \
+cellscanner -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv \
     --group-by timepoint condition --output results_test48
 ```
 
@@ -297,4 +297,4 @@ python cellscanner/CellscannerCLI.py -c Testfiles/batch/settings.yml --batch Tes
 | `Channel provided for gating ... not present` | the gating channel names in the settings do not match the files of that group |
 | TensorFlow messages about oneDNN or CUDA, or a UMAP warning that `n_jobs` is overridden by `random_state` | for information only; the fixed seed makes UMAP run single-threaded |
 | many `Unknown` events in all samples | check how well the model separates the classes, the uncertainty cutoff, and whether monocultures and co-cultures were measured in the same way |
-| on Windows, activating the environment fails when the user name has accented or non-ASCII characters | run the environment's Python directly, e.g. `"%USERPROFILE%\anaconda3\envs\cellscanner\python.exe" cellscanner\CellscannerCLI.py ...` (`conda env list` shows where it is) |
+| on Windows, activating the environment fails when the user name has accented or non-ASCII characters | run the environment's Python directly, e.g. `"%USERPROFILE%\anaconda3\envs\cellscanner\python.exe" -m cellscanner ...` (`conda env list` shows where it is) |

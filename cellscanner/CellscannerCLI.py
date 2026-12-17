@@ -12,7 +12,13 @@ import sys
 
 import fcsparser
 import yaml
-from scripts import __version__
+
+# When this file is run directly (python cellscanner/CellscannerCLI.py), make the cellscanner package importable;
+# installed with pip, the `cellscanner` command needs no such step.
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from cellscanner.scripts import __version__  # noqa: E402
 
 
 class CellScannerCLI:
@@ -36,22 +42,23 @@ class CellScannerCLI:
             apply_cli_options(conf, args)
         self.samples_file = getattr(args, "samples", None) or (conf.get("samples") or {}).get("path")
         if self.samples_file:
-            from scripts.samples import apply_samples, read_samples
+            from cellscanner.scripts.samples import apply_samples, read_samples
 
             apply_samples(conf, read_samples(self.samples_file))
         self.conf_dict = conf
 
         # Load CellScanner features
-        from scripts.helpers import get_app_dir, load_model_from_files
+        from cellscanner.scripts.helpers import load_model_from_files
 
         # Output dir; in the container, results go to the mounted /media unless a path is given
-        outdir = conf.get("output_directory").get("path")
+        outdir = (conf.get("output_directory") or {}).get("path")
         if outdir is not None:
             self.output_dir = outdir
         elif self.container:
             self.output_dir = "/media"
         else:
-            self.output_dir = get_app_dir()
+            # Without an output_directory, results go to the folder the command is run from
+            self.output_dir = os.getcwd()
 
         # PREVIOUSLY TRAINED MODEL
         self.prev_trained_model = get_param_value("prev_trained_model", conf)
@@ -138,7 +145,7 @@ class CellScannerCLI:
         # Gating parameters
         self.gating = get_param_value("gating", conf)
         # Without gating, stains are empty (channel None), which means "no gate" downstream
-        from scripts.helpers import Stain
+        from cellscanner.scripts.helpers import Stain
 
         self.stain1_train = self.stain2_train = Stain(channel=None, sign=None, value=None)
         self.stain1_predict = self.stain2_predict = Stain(channel=None, sign=None, value=None)
@@ -197,8 +204,8 @@ class CellScannerCLI:
         """
         A wrapper for the main training model - related CellScanner functions.
         """
-        from scripts.apply_umap import process_files
-        from scripts.nn import prepare_for_training, train_neural_network
+        from cellscanner.scripts.apply_umap import process_files
+        from cellscanner.scripts.nn import prepare_for_training, train_neural_network
 
         print("\nAbout to preprocess input files.")
         cleaned_data = process_files(
@@ -238,8 +245,8 @@ class CellScannerCLI:
         In case where several co-culture files have been provided (samples), CellScanner makes its prediction per sample
         and in the end merges them in a single file.
         """
-        from scripts.helpers import merge_prediction_results, time_based_dir
-        from scripts.run_prediction import predict
+        from cellscanner.scripts.helpers import merge_prediction_results, time_based_dir
+        from cellscanner.scripts.run_prediction import predict
 
         print("About to start predicting co-culture profiles.")
 
@@ -423,7 +430,7 @@ def run_batch(args):
     import traceback
     from datetime import datetime
 
-    from scripts.samples import apply_samples, group_samples, read_samples
+    from cellscanner.scripts.samples import apply_samples, group_samples, read_samples
 
     base = load_yaml(args.config)
     apply_overrides(base, args.set)
@@ -660,7 +667,7 @@ def build_stain(stain: str, channel: str, sign: str, value: int):
     or ``higher_than``, ``lower_than`` in the CLI
     :param value: Threshold of the channel value
     """
-    from scripts.helpers import Stain
+    from cellscanner.scripts.helpers import Stain
 
     # Check if all stain params are there
     if not all([sign, value]) and channel is not None:
@@ -673,9 +680,8 @@ def build_stain(stain: str, channel: str, sign: str, value: int):
     return Stain(channel=channel, sign=sign, value=value)
 
 
-# Main function to run CellScanner from the CLI
-if __name__ == "__main__":
-
+def main():
+    """Entry point of the ``cellscanner`` command."""
     parser = argparse.ArgumentParser(description="CellScanner Command Line Interface")
     parser.add_argument("--config", "-c", type=str, required=True, help="Path to the configuration file (.yml)")
     parser.add_argument("--version", "-v", action="version", version=f"CellScanner {__version__}")
@@ -759,3 +765,7 @@ if __name__ == "__main__":
         cs.train_model()
 
     cs.predict_coculture()
+
+
+if __name__ == "__main__":
+    main()
