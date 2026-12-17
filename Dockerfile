@@ -8,7 +8,7 @@
 #   docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v ./Testfiles:/media cellscanner
 #
 # Run the CLI (no display needed; paths in the config refer to the container, e.g. /media/...):
-#   docker run --rm -v ./Testfiles:/media cellscanner python CellscannerCLI.py -c /media/config.yml
+#   docker run --rm -v ./Testfiles:/media cellscanner cellscanner -c /media/config.yml
 #
 # Input files and outputs live in the directory mounted at /media: when started from /app,
 # CellScanner writes its findings there.
@@ -53,7 +53,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-COPY cellscanner ./
+# Install CellScanner itself as a package: it provides the cellscanner and cellscanner-gui commands
+COPY pyproject.toml README.md LICENSE /src/
+COPY cellscanner /src/cellscanner
+RUN pip install --no-deps /src && rm -rf /src
 
 # Writable cache locations, so the container also runs as a non-root user (e.g. `--user $(id -u):$(id -g)`, Apptainer):
 # UMAP's numba would otherwise try to cache compiled code inside the read-only site-packages
@@ -62,4 +65,4 @@ ENV NUMBA_CACHE_DIR=/tmp/numba_cache \
     HOME=/tmp
 
 # Default: the GUI. Override the command to run the CLI (see above).
-CMD ["python", "Cellscanner.py"]
+CMD ["cellscanner-gui"]

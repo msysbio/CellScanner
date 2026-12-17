@@ -75,5 +75,5 @@ provide them **in the same order**.
 - `samples_test48.csv`: a ready sample sheet for the test files above.
 
 ```bash
-python cellscanner/CellscannerCLI.py -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv --group-by timepoint condition --output results_test48
+cellscanner -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv --group-by timepoint condition --output results_test48
 ```

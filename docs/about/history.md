@@ -2,13 +2,25 @@ Release notes
 =============
 
 The CellScanner version is set in `cellscanner/scripts/__init__.py`. It is shown in the GUI title and
-by `CellscannerCLI.py --version`, and it is recorded in the `run_parameters.yml` and
+by `cellscanner --version`, and it is recorded in the `run_parameters.yml` and
 `training_parameters.yml` files of every run, so you can always tell which version produced a result.
 
 Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/tags).
 
 
 ## Unreleased
+
+### Installation
+
+- CellScanner is now a Python package: `pip install -e ".[gui]"` (or `pip install -e .` for the command line
+  only, without PyQt5) installs it with the commands `cellscanner` and `cellscanner-gui`; `python -m cellscanner`
+  works too. Running `python cellscanner/CellscannerCLI.py` or `python cellscanner/Cellscanner.py` from the
+  repository still works.
+- Without an output folder, results now go to the folder the CLI is run from, and to `CellScanner_results` in the
+  home folder for the GUI, instead of CellScanner's code folder.
+- `keras` is pinned below 3.16, which cannot save models with numpy 1.26.
+- Docker: the image installs CellScanner as a package; run the CLI in it with `cellscanner -c …`
+  (instead of `python CellscannerCLI.py -c …`); the GUI is its default command.
 
 ### Fixed
 

@@ -61,7 +61,7 @@ The plot below illustrates the gating carried out. FITC and PerCP  refer to the 
 
 
 Model training should be fast (within one minute). 
-Model performance files will be stored in a sub-folder in your specified output folder (if you did not specify one, then in the CellScanner folder, in `cellscanner/scripts`). 
+Model performance files will be stored in a sub-folder in your specified output folder (if you did not specify one, then in `CellScanner_results` in your home folder). 
 The sub-folder name starts with `working_files` and ends with a time stamp. Please note that if training is rerun, training result files can be overwritten if no new output folder is specified.
 The `working_files` folder contains the input files and another folder called `model`, in which you will find a number of files encoding the trained neural network, a file called `model_statistics.csv` and two html files, `umap_Before_filtering.html` and `umap_After_filtering.html`, which will open in your browser when clicked. 
 The first shows a UMAP projection before and the second one after filtering of events. 
@@ -102,7 +102,7 @@ Clicking *"Predict"* will then launch the prediction step.
 
 ![train model](../_static//Run_prediction_step.png) 
 
-The prediction should also happen within one minute. The output is stored in a folder called "Prediction" (followed by a time stamp) that is either located in the specified output folder or the `CellScanner/cellscanner/scripts` folder. For each coculture, the following files are generated (file names start with coculture name): 
+The prediction should also happen within one minute. The output is stored in a folder called "Prediction" (followed by a time stamp) that is either located in the specified output folder or in `CellScanner_results` in your home folder. For each coculture, the following files are generated (file names start with coculture name): 
 
 - `3D_coculture_predictions_species.html` plots events in a 3D plot spanned by the three selected flow cytometer channels and colors them by species
 - **`prediction_counts.csv`**, which contains the predicted counts for debris (blank), for each species, and also for the unknown events if uncertainty thresholding was enabled

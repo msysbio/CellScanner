@@ -12,7 +12,7 @@ output_directory:
     Directory where CellScanner will save intermediate files and findings.
     If Docker is being used, this will automatically point to the mounted /media directory.
     However, if you are running CellScanner as a Docker, please make sure you mount the directory path to the `/media` folder of the container.
-  default: Directory where CellscannerCLI.py is located.
+  default: The folder you run CellScanner from.
   type: str
 
 blank_files:

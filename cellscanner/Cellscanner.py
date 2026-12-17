@@ -55,12 +55,18 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from scripts import __version__
-from scripts.GUIhelpers import button_style
-from scripts.helpers import get_app_dir
-from scripts.ImportFiles import ImportFilePanel
-from scripts.Prediction import PredictionPanel
-from scripts.TrainingModel import TrainModelPanel
+
+# When this file is run directly (python cellscanner/Cellscanner.py), make the cellscanner package importable;
+# installed with pip, the `cellscanner-gui` command needs no such step.
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from cellscanner.scripts import __version__  # noqa: E402
+from cellscanner.scripts.GUIhelpers import button_style
+from cellscanner.scripts.helpers import get_app_dir
+from cellscanner.scripts.ImportFiles import ImportFilePanel
+from cellscanner.scripts.Prediction import PredictionPanel
+from cellscanner.scripts.TrainingModel import TrainModelPanel
 
 QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
 QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
@@ -225,9 +231,13 @@ class NeuralNetworkGUI(QMainWindow):
             self.predict_panel.show()
 
 
-# Main application loop
-if __name__ == "__main__":
+def main():
+    """Entry point of the ``cellscanner-gui`` command."""
     app = QApplication(sys.argv)
     window = NeuralNetworkGUI()
     window.show()
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cellscanner"
+dynamic = ["version"]
+description = "Counting species in flow cytometry data of microbial communities with a classifier trained on monocultures"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "Lab of Microbial Systems Biology & Contributors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+# Keep in step with requirements.txt, which also lists PyQt5 for the GUI
+dependencies = [
+    "scikit-learn==1.5.1",
+    "tensorflow==2.17.0",
+    # keras 3.16 cannot save models with numpy 1.26 ("NoneType copy mode not allowed")
+    "keras>=3.5.0,<3.16",
+    "pandas==2.2.2",
+    "umap-learn==0.5.6",
+    # UMAP's nearest-neighbour search: other versions give other embeddings, so other counts, with the same seed
+    "pynndescent==0.6.0",
+    "numba==0.68.0",
+    "fcsparser==0.2.8",
+    "plotly==5.23.0",
+    "numpy==1.26.4",
+    "pyyaml==6.0.1",
+]
+
+[project.optional-dependencies]
+gui = ["PyQt5>=5.15.11"]
+
+[project.scripts]
+cellscanner = "cellscanner.CellscannerCLI:main"
+
+[project.gui-scripts]
+cellscanner-gui = "cellscanner.Cellscanner:main"
+
+[project.urls]
+Homepage = "https://github.com/msysbio/CellScanner"
+Documentation = "https://cellscanner.readthedocs.io"
+Issues = "https://github.com/msysbio/CellScanner/issues"
+
+[tool.setuptools]
+packages = ["cellscanner", "cellscanner.scripts"]
+
+[tool.setuptools.package-data]
+cellscanner = ["logo.png"]
+
+[tool.setuptools.dynamic]
+version = { attr = "cellscanner.scripts.__version__" }

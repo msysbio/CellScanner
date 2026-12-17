@@ -28,6 +28,16 @@ def get_app_dir():
     return os.path.dirname(os.path.abspath(__file__))
 
 
+def default_output_dir():
+    """
+    Folder for results and working files when the user chooses none: ``CellScanner_results`` in the home folder.
+    The code folder is no place for results, as an installed package lives in a (possibly read-only) site-packages.
+    """
+    path = os.path.join(os.path.expanduser("~"), "CellScanner_results")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
 def get_abs_path(relative_path):
     """Get absolute path to a resource, relative to the base directory."""
     return os.path.join(get_app_dir(), relative_path)
@@ -36,7 +46,9 @@ def get_abs_path(relative_path):
 def time_based_dir(prefix, base_path, multiple_cocultures=False):
     timestamp = datetime.now().astimezone().strftime("%d-%m-%Y_%H-%M")
     time_dir_name = f"{prefix}_{timestamp}"
-    if os.getcwd() == "/app":
+    # In the container, results belong in the mounted /media; a folder already there (e.g. a batch group's) is kept
+    in_media = os.path.abspath(str(base_path)).startswith("/media")
+    if os.getcwd() == "/app" and not in_media:
         time_dir = os.path.join("/media", time_dir_name)
     else:
         time_dir = os.path.join(base_path, time_dir_name)
