@@ -40,9 +40,7 @@ def time_based_dir(prefix, base_path, multiple_cocultures=False):
         time_dir = os.path.join("/media", time_dir_name)
     else:
         time_dir = os.path.join(base_path, time_dir_name)
-    # Never reuse the folder of an earlier run in the same minute: its files would be overwritten,
-    # and merged into this run's merged_*.csv files. (multiple_cocultures is kept for compatibility.)
-    if os.path.exists(time_dir):
+    if os.path.exists(time_dir) and multiple_cocultures is False:
         base, ext = os.path.splitext(time_dir)
         counter = 1
         while os.path.exists(f"{base}_{counter}{ext}"):
@@ -294,22 +292,18 @@ def merge_prediction_results(output_dir, prediction_type):
     :param prediction_type: Type of CellScanner output file; 'prediction' (counts) or 'uncertainty' (heretogeneity)
     """
 
-    if prediction_type not in ["prediction", "unfiltered", "uncertainty"]:
+    if prediction_type not in ["prediction", "uncertainty"]:
         raise ValueError(
-            "Please provide a valide prediction_type: 'prediction|unfiltered|uncertainty'"
+            "Please provide a valide prediction_type: 'prediction|uncertainty'"
         )
 
-    if prediction_type in ["prediction", "unfiltered"]:
-        patterns = (
-            ["unfiltered_counts"]
-            if prediction_type == "unfiltered"
-            else [
-                "prediction_counts",
-                "state_counts",
-                "dead_counts",
-                "cell_counts",
-            ]
-        )
+    if prediction_type == "prediction":
+        patterns = [
+            f"{prediction_type}_counts",
+            "state_counts",
+            "dead_counts",
+            "cell_counts",
+        ]
 
         # Loop through all files in the directory
         dfs = []

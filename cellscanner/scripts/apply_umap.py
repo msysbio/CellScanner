@@ -176,10 +176,6 @@ def process_files(TrainPanel: "TrainModelPanel" = None, **kwargs):
         params["exclude_channels"] = kwargs.get("exclude_channels") or []
         stain_1, stain_2 = params["stain_1"], params["stain_2"]
 
-    # A missing stain (None) means "no gate", like an empty one
-    stain_1 = stain_1 if stain_1 is not None else Stain(channel=None, sign=None, value=None)
-    stain_2 = stain_2 if stain_2 is not None else Stain(channel=None, sign=None, value=None)
-
     # Extract parameters into variables for later use
     n_events = params["n_events"]
     umap_n_neighbors = params["umap_n_neighbors"]

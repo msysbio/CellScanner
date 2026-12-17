@@ -173,9 +173,8 @@ def predict(PredictionPanel=None, **kwargs):
         uncertainties  # NOTE: This is the main df to work with
     )
 
-    # Filter out predictions of high entropy; the model's own prediction is kept for the unfiltered counts
+    # Filter out predictions of high entropy
     if filter_out_uncertain:
-        data_df_pred["predictions_unfiltered"] = data_df_pred["predictions"]
         data_df_pred.loc[
             data_df_pred["uncertainties"] > uncertainty_threshold, "predictions"
         ] = "Unknown"
@@ -329,11 +328,55 @@ def predict_species(
     return predicted_classes, uncertainties, index_to_species
 
 
-def build_counts(data_df: pd.DataFrame, all_labels: list | None = None) -> pd.DataFrame:
+def save_prediction_results(
+    data_df: pd.DataFrame,
+    species_list: list,
+    output_dir: str,
+    x_axis: str,
+    y_axis: str,
+    z_axis: str,
+    sample: str | None = None,
+    scaling_constant: int = 150,
+    uncertainty_threshold: float = 0.5,
+    filter_out_uncertain: bool = False,
+    all_labels: list | None = None,
+):
     """
-    Counts the events of a sample per prediction and gating label: Unknown, Blank, then for each species
-    its debris / live / dead events (or the labels of extra stains).
+    Saves prediction file for a coculture sample CellScanner prediction along with its corresponding species and uncertainty plolts.
     """
+    # Ensure `data_df` is still a DataFrame and not an ndarray
+    if not isinstance(data_df, pd.DataFrame):
+        raise TypeError("Expected a DataFrame for `data_df`, but got something else.")
+
+    # Create filenames for the prediction counts CSV and html files
+    outfile_predictions = create_file_path(output_dir, sample, "raw_predictions", "csv")
+    outfile_prediction_counts = create_file_path(
+        output_dir, sample, "prediction_counts", "csv"
+    )
+    plot_path_species = create_file_path(
+        output_dir, sample, "3D_coculture_predictions_species", "html"
+    )
+
+    # Save raw predictions and prediction counts to a CSV file
+    data_df.to_csv(outfile_predictions)
+
+    # Calculate and save uncertainty counts by species
+    if filter_out_uncertain:
+        uncertaint_dir = os.path.join(output_dir, "uncertainty_counts")
+        os.makedirs(uncertaint_dir, exist_ok=True)
+        outfile_uncertainties = create_file_path(
+            uncertaint_dir, sample, "uncertainty_counts", "csv"
+        )
+        plot_path_uncertainty = create_file_path(
+            uncertaint_dir, sample, "3D_coculture_predictions_uncertainty", "html"
+        )
+        uncertainty_counts = data_df.groupby("predictions")["uncertainties"].agg(
+            greater_than=lambda x: (x > uncertainty_threshold).sum(),
+            less_than=lambda x: (x <= uncertainty_threshold).sum(),
+        )
+        uncertainty_counts.to_csv(outfile_uncertainties)
+        print("Uncertainty counts by species saved to:", outfile_uncertainties)
+
     # ===============
     # Build prediction output file
     # NOTE: Check on PR #28 for output descriptions
@@ -402,78 +445,14 @@ def build_counts(data_df: pd.DataFrame, all_labels: list | None = None) -> pd.Da
             print("Basic case where no gating - no stains at all.")
             counts_df = pd.concat([counts_df, df["predictions"].value_counts()])
 
-
-    return counts_df
-
-
-def save_prediction_results(
-    data_df: pd.DataFrame,
-    species_list: list,
-    output_dir: str,
-    x_axis: str,
-    y_axis: str,
-    z_axis: str,
-    sample: str | None = None,
-    scaling_constant: int = 150,
-    uncertainty_threshold: float = 0.5,
-    filter_out_uncertain: bool = False,
-    all_labels: list | None = None,
-):
-    """
-    Saves prediction file for a coculture sample CellScanner prediction along with its corresponding species and uncertainty plolts.
-    """
-    # Ensure `data_df` is still a DataFrame and not an ndarray
-    if not isinstance(data_df, pd.DataFrame):
-        raise TypeError("Expected a DataFrame for `data_df`, but got something else.")
-
-    # Create filenames for the prediction counts CSV and html files
-    outfile_predictions = create_file_path(output_dir, sample, "raw_predictions", "csv")
-    outfile_prediction_counts = create_file_path(
-        output_dir, sample, "prediction_counts", "csv"
-    )
-    plot_path_species = create_file_path(
-        output_dir, sample, "3D_coculture_predictions_species", "html"
-    )
-
-    # Save raw predictions and prediction counts to a CSV file
-    data_df.to_csv(outfile_predictions)
-
-    # Calculate and save uncertainty counts by species
-    if filter_out_uncertain:
-        uncertaint_dir = os.path.join(output_dir, "uncertainty_counts")
-        os.makedirs(uncertaint_dir, exist_ok=True)
-        outfile_uncertainties = create_file_path(
-            uncertaint_dir, sample, "uncertainty_counts", "csv"
-        )
-        plot_path_uncertainty = create_file_path(
-            uncertaint_dir, sample, "3D_coculture_predictions_uncertainty", "html"
-        )
-        uncertainty_counts = data_df.groupby("predictions")["uncertainties"].agg(
-            greater_than=lambda x: (x > uncertainty_threshold).sum(),
-            less_than=lambda x: (x <= uncertainty_threshold).sum(),
-        )
-        uncertainty_counts.to_csv(outfile_uncertainties)
-        print("Uncertainty counts by species saved to:", outfile_uncertainties)
-
-    counts_df = build_counts(data_df, all_labels)
     counts_df.to_csv(outfile_prediction_counts)
-
-    # With uncertainty filtering, also count the model's own predictions, without Unknown
-    if filter_out_uncertain and "predictions_unfiltered" in data_df.columns:
-        unfiltered_df = data_df.copy()
-        unfiltered_df["predictions"] = unfiltered_df["predictions_unfiltered"]
-        build_counts(unfiltered_df, all_labels).to_csv(
-            create_file_path(output_dir, sample, "unfiltered_counts", "csv")
-        )
 
     # ----------------
     # PLOTS
     # ----------------
 
     # Perform arcsinh transformation on numeric columns
-    coculture_data_numeric = data_df.drop(
-        columns=["predictions", "uncertainties", "predictions_unfiltered"], errors="ignore"
-    )
+    coculture_data_numeric = data_df.drop(columns=["predictions", "uncertainties"])
     coculture_data_arcsin = np.arcsinh(coculture_data_numeric / scaling_constant)
 
     # Reintegrate 'predictions' and 'uncertainties' columns

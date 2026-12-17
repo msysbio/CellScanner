@@ -8,52 +8,6 @@ by `CellscannerCLI.py --version`, and it is recorded in the `run_parameters.yml`
 Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/tags).
 
 
-## Unreleased
-
-### Fixed
-
-- CLI: training no longer crashes when `gating` is `false` (the training stains were left unset).
-- CLI: a species listed in several `directory` entries keeps the files of all of them; before, only the
-  last entry's files were used.
-- CLI: a `directory` entry whose number of `species_names` differs from its number of files now stops
-  with a clear message, instead of silently dropping the extra files or names.
-
-- `requirements.txt` pins `keras` below 3.16 (`>=3.5.0,<3.16`): a fresh installation got Keras 3.16, whose
-  `model.save()` fails with numpy 1.26, so training never finished. Existing installations with an earlier
-  Keras 3 keep theirs.
-- `requirements.txt` pins `pynndescent==0.6.0` and `numba==0.68.0`, which UMAP uses for its nearest-neighbour
-  search: unpinned, fresh installations got newer versions that change the embedding, and so the counts,
-  with the same seed.
-- CLI: reusing a model with uncertainty filtering on and no threshold no longer crashes; the threshold suggested
-  when the model was trained (its `training_parameters.yml`) is used.
-- Two runs in the same minute no longer share a `Prediction_<date>_<time>` folder, which overwrote files and mixed
-  the merged tables.
-- CLI on Windows: output redirected to a file no longer stops training on the Keras progress bar.
-
-These issues were found by ZhouXJCDC while preparing the batch-analysis runner proposed in PR #40.
-
-### Added
-
-- CLI: **sample sheets**: a CSV with the columns `file`, `kind` and `species` (`--samples`, or `samples:` in
-  `config.yml`) instead of the directory blocks, checked row by row before running.
-- CLI: **batch runs** (`--batch samples.csv --group-by …`): one model per group of a sample sheet and per species
-  combination of its co-cultures, each in its own folder, with `batch_status.csv`; a failing group does not stop
-  the others.
-- CLI: `--dry-run` to check the inputs and show what would run, `--set name=value` to change settings
-  for one run, and `--output` for the results folder.
-- `--predict-blanks` / `predict_blanks`: predict the blank files too, as a control; blank events assigned to
-  a species estimate false positives.
-- `--only GROUP …` to run or rerun selected groups of a batch.
-- A batch analysis tutorial, with example settings, a sample-sheet template and a ready sample sheet for the
-  test files in `Testfiles/batch/`.
-- With uncertainty filtering, counts without it are also saved (`unfiltered_counts.csv`,
-  `merged_unfiltered_counts.csv`), from the same run.
-- `config_used.yml` now holds the configuration actually used, including `--set` changes and sample-sheet files.
-
-Sample sheets, batch runs and the batch tutorial are based on the batch-analysis runner and tutorial by ZhouXJCDC (PR #40),
-who also corrected the number of nearest neighbours in the CLI tutorial (49, not 50) and a path in `Testfiles/README.md`.
-
-
 ## 2.1.0
 
 

@@ -381,8 +381,6 @@ class WorkerPredict(QObject):
             if multiple_cocultures:
                 print("Merge prediction of all samples into a single file.")
                 merge_prediction_results(self.PredictPanel.predict_dir, "prediction")
-                if self.PredictPanel.uncertainty_filtering_checkbox.isChecked():
-                    merge_prediction_results(self.PredictPanel.predict_dir, "unfiltered")
 
                 print("Merge prediction and uncertainties single file.")
                 merge_prediction_results(self.PredictPanel.predict_dir, "uncertainty")

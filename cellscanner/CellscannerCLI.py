@@ -9,6 +9,7 @@ import argparse
 import os
 import shutil
 import sys
+from collections import defaultdict
 
 import fcsparser
 import yaml
@@ -17,51 +18,36 @@ from scripts import __version__
 
 class CellScannerCLI:
 
-    def __init__(self, args, conf=None):
-        """
-        :param args: Command line arguments: ``config`` and, optionally, ``set`` (overrides) and ``samples``
-        :param conf: Configuration to use instead of reading ``args.config`` (used by batch runs)
-        """
+    def __init__(self, args):
         # Initialize model-related attributes
         self.model = None
         self.scaler = None
         self.label_encoder = None
         self.conf = args.config
-        self.container = os.getcwd() == "/app"
+        self.container = False
 
-        # Load config file, apply command-line overrides and, if given, the sample sheet
-        if conf is None:
-            conf = load_yaml(args.config)
-            apply_overrides(conf, getattr(args, "set", None))
-            apply_cli_options(conf, args)
-        self.samples_file = getattr(args, "samples", None) or (conf.get("samples") or {}).get("path")
-        if self.samples_file:
-            from scripts.samples import apply_samples, read_samples
-
-            apply_samples(conf, read_samples(self.samples_file))
-        self.conf_dict = conf
+        # Load config file
+        conf = load_yaml(args.config)
 
         # Load CellScanner features
         from scripts.helpers import get_app_dir, load_model_from_files
 
-        # Output dir; in the container, results go to the mounted /media unless a path is given
+        # Output dir
         outdir = conf.get("output_directory").get("path")
-        if outdir is not None:
-            self.output_dir = outdir
-        elif self.container:
+        if os.getcwd() == "/app":
             self.output_dir = "/media"
-        else:
+            self.container = True
+        elif outdir is None:
             self.output_dir = get_app_dir()
+        else:
+            self.output_dir = outdir
 
         # PREVIOUSLY TRAINED MODEL
         self.prev_trained_model = get_param_value("prev_trained_model", conf)
-        self.cs_uncertainty_threshold = None
         if self.prev_trained_model is not None:
             print("Loading model from files..")
             self.model, self.scaler, self.le = load_model_from_files(self.prev_trained_model)
             self.scaling_constant = get_param_value("scaling_constant", conf)
-            # The threshold suggested when this model was trained, used if filter_out_uncertain has no threshold
-            self.cs_uncertainty_threshold = load_suggested_threshold(self.prev_trained_model)
 
         # TRAINING NEW MODEL
         else:
@@ -95,15 +81,6 @@ class CellScannerCLI:
         coc_directories = conf.get("coculture_files").get("directories")
         self.coculture_files = parse_dicts(coc_directories, "coculture_files")
 
-        # Optionally predict the blanks too, as a control: events assigned to a species estimate false positives
-        if (conf.get("predict_blanks") or {}).get("value"):
-            if self.prev_trained_model is not None:
-                raise ValueError("predict_blanks needs the blank files, which are only read when training a model.")
-            self.coculture_files = set(self.coculture_files) | set(self.blank_files)
-            names = [os.path.splitext(os.path.basename(f))[0].casefold() for f in self.coculture_files]
-            if len(set(names)) != len(names):
-                raise ValueError("With predict_blanks, blank and co-culture files need distinct file names.")
-
         # Prediction parameters
         self.x_axis = get_param_value("x_axis", conf)
         self.y_axis = get_param_value("y_axis", conf)
@@ -113,23 +90,11 @@ class CellScannerCLI:
             self.uncertainty_threshold = conf.get("filter_out_uncertain", {}).get("threshold")
         else:
             self.uncertainty_threshold = None
-        if (
-            self.filter_out_uncertain and self.uncertainty_threshold is None
-            and self.prev_trained_model is not None and self.cs_uncertainty_threshold is None
-        ):
-            raise ValueError(
-                "filter_out_uncertain has no threshold and the model folder has no suggested threshold "
-                "(training_parameters.yml). Give filter_out_uncertain.threshold, or -1 for half of the maximum entropy."
-            )
 
         # Gating parameters
         self.gating = get_param_value("gating", conf)
-        # Without gating, stains are empty (channel None), which means "no gate" downstream
-        from scripts.helpers import Stain
-
-        self.stain1_train = self.stain2_train = Stain(channel=None, sign=None, value=None)
-        self.stain1_predict = self.stain2_predict = Stain(channel=None, sign=None, value=None)
-        self.extra_stains = None
+        self.stain1_train, self.stain2_train = None, None
+        self.stain1_predict, self.stain2_predict, self.extra_stains = None, None, None
         if self.gating:
 
             # Training
@@ -241,11 +206,8 @@ class CellScannerCLI:
         )
         os.makedirs(self.predict_dir, exist_ok=True)
 
-        # Keep the configuration used, with any overrides and sample sheet applied, next to the predictions
-        with open(os.path.join(self.predict_dir, "config_used.yml"), "w") as f:
-            yaml.safe_dump(self.conf_dict, f, sort_keys=False)
-        if self.samples_file:
-            shutil.copy(self.samples_file, os.path.join(self.predict_dir, "samples_used.csv"))
+        # Keep the exact configuration file used next to the predictions
+        shutil.copy(self.conf, os.path.join(self.predict_dir, "config_used.yml"))
 
         for sample_file in sorted(self.coculture_files):
 
@@ -297,122 +259,9 @@ class CellScannerCLI:
 
             print("Merge prediction of all samples into a single file.")
             merge_prediction_results(self.predict_dir, "prediction")
-            if self.filter_out_uncertain:
-                merge_prediction_results(self.predict_dir, "unfiltered")
 
             print("Merge prediction and uncertainties single file.")
             merge_prediction_results(self.predict_dir, "uncertainty")
-
-
-def apply_overrides(conf: dict, overrides: list | None):
-    """
-    Applies ``--set`` overrides to a configuration. ``name=value`` sets the parameter's ``value``;
-    ``name.key=value`` sets another key of it (e.g. ``stain1_train.value=5000``, ``output_directory.path=out``).
-    Values are read as YAML, so numbers, true/false, null and lists ([PerCP-H, PerCP-A]) work.
-    """
-    for item in overrides or []:
-        if "=" not in item:
-            raise ValueError(f"--set expects name=value, not {item!r}.")
-        name, raw = item.split("=", 1)
-        name, _, key = name.strip().partition(".")
-        if name not in conf:
-            raise ValueError(f"--set {item}: {name!r} is not a parameter of the configuration file.")
-        entry = conf[name] if isinstance(conf[name], dict) else {}
-        entry[key or "value"] = yaml.safe_load(raw)
-        conf[name] = entry
-
-
-def apply_cli_options(conf: dict, args):
-    """Applies the --output and --predict-blanks options to a configuration."""
-    if getattr(args, "output", None):
-        conf["output_directory"] = {"path": args.output}
-    if getattr(args, "predict_blanks", False):
-        conf["predict_blanks"] = {"value": True}
-
-
-def run_batch(args):
-    """
-    Batch run: splits a sample sheet into groups and trains and predicts each group separately,
-    in its own folder. A failing group is reported and the next one runs.
-
-    :return: 0 if every group finished, 1 otherwise
-    """
-    import copy
-    import csv
-    import traceback
-    from datetime import datetime
-
-    from scripts.samples import apply_samples, group_samples, read_samples
-
-    base = load_yaml(args.config)
-    apply_overrides(base, args.set)
-    apply_cli_options(base, args)
-    if (base.get("prev_trained_model") or {}).get("path"):
-        raise ValueError("Batch runs train one model per group: leave prev_trained_model empty.")
-    samples = read_samples(args.batch)
-    groups = group_samples(samples, args.group_by)
-    if args.only:
-        unknown = sorted(set(args.only) - {g[0] for g in groups})
-        if unknown:
-            raise ValueError(f"--only: unknown group(s) {unknown}; the groups are {[g[0] for g in groups]}.")
-        groups = [g for g in groups if g[0] in args.only]
-
-    print(f"{len(groups)} group(s) from {args.batch}" + (f", grouped by {', '.join(args.group_by)}" if args.group_by else ""))
-    for group_id, members in groups:
-        counts = {k: sum(m["kind"] == k for m in members) for k in ("mono", "coculture", "blank")}
-        print(f"  {group_id}: {counts['mono']} monocultures, {counts['coculture']} co-cultures, {counts['blank']} blanks")
-    if args.dry_run:
-        print("Dry run: nothing was trained. Remove --dry-run to run the batch.")
-        return 0
-
-    outdir = (base.get("output_directory") or {}).get("path") or ("/media" if os.getcwd() == "/app" else ".")
-    batch_dir = os.path.abspath(os.path.join(outdir, "Batch_" + datetime.now().strftime("%Y-%m-%d_%H-%M-%S")))
-    os.makedirs(batch_dir)
-    shutil.copy(args.batch, os.path.join(batch_dir, "samples_used.csv"))
-    print(f"Results: {batch_dir}")
-
-    failed = 0
-    with open(os.path.join(batch_dir, "batch_status.csv"), "w", newline="") as status_file:
-        status = csv.writer(status_file)
-        status.writerow(["group", "status", "monocultures", "cocultures", "blanks", "folder", "error"])
-        for group_id, members in groups:
-            group_dir = os.path.join(batch_dir, group_id)
-            os.makedirs(group_dir)
-            conf = copy.deepcopy(base)
-            conf.pop("samples", None)
-            apply_samples(conf, members)
-            conf["output_directory"] = {"path": group_dir}
-            conf["prev_trained_model"] = {"path": None}
-            config_path = os.path.join(group_dir, "config.yml")
-            with open(config_path, "w") as f:
-                yaml.safe_dump(conf, f, sort_keys=False)
-
-            print(f"\n=== {group_id} ===")
-            error = ""
-            try:
-                cs = CellScannerCLI(argparse.Namespace(config=config_path), conf=conf)
-                cs.train_model()
-                cs.predict_coculture()
-            except Exception as e:
-                failed += 1
-                error = f"{type(e).__name__}: {e}"
-                with open(os.path.join(group_dir, "error.log"), "w") as f:
-                    f.write(traceback.format_exc())
-                print(f"Group {group_id} failed: {error} (details in {group_dir}/error.log)")
-            finally:
-                # Free the TensorFlow state of this group's model before the next one
-                try:
-                    from tensorflow.keras import backend
-
-                    backend.clear_session()
-                except Exception:
-                    pass
-            counts = [sum(m["kind"] == k for m in members) for k in ("mono", "coculture", "blank")]
-            status.writerow([group_id, "failed" if error else "finished", *counts, group_dir, error])
-            status_file.flush()
-
-    print(f"\n{len(groups) - failed} of {len(groups)} group(s) finished; see {batch_dir}/batch_status.csv")
-    return 1 if failed else 0
 
 
 def load_yaml(yaml_file: str):
@@ -479,32 +328,22 @@ def parse_dicts(dir_list: [dict], entity: str, names: str=None):
                     in the same order as their corresponding filenames so CellScanner can map them."""
                 )
 
-            if len(species_names) != len(files):
-                raise ValueError(
-                    f"{entity} in {case_dir_path}: {len(files)} files but {len(species_names)} {names}. "
-                    f"Give one name per file, in the same order as the filenames."
-                )
+            # Make a list of the files mapping at each species name
+            maps = defaultdict(list)
 
-            # Add the files of this directory to each species' list; a species can span several directories
             for name, file in zip(species_names, files):
-                all_maps.setdefault(name, []).append(file)
+                maps[name].append(file)
+
+            # Convert to regular dict (if needed)
+            maps = dict(maps)
+
+            # Update maps dictionary with maps of running directory
+            all_maps.update(maps)
 
         # Update filenames set with filenames of running directory
         all_files.update(files)
 
     return (all_files, all_maps) if names else all_files
-
-
-def load_suggested_threshold(model_dir: str):
-    """
-    Uncertainty threshold suggested when the model in ``model_dir`` was trained, as saved in its
-    ``training_parameters.yml``; ``None`` if the file or the entry is missing (models from older versions).
-    """
-    path = os.path.join(model_dir, "training_parameters.yml")
-    if not os.path.isfile(path):
-        return None
-    with open(path, encoding="utf-8") as f:
-        return (yaml.safe_load(f) or {}).get("suggested_uncertainty_threshold")
 
 
 def get_param_value(param: str, conf: dict):
@@ -587,72 +426,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CellScanner Command Line Interface")
     parser.add_argument("--config", "-c", type=str, required=True, help="Path to the configuration file (.yml)")
     parser.add_argument("--version", "-v", action="version", version=f"CellScanner {__version__}")
-    parser.add_argument(
-        "--samples", help="Sample sheet (CSV with file, kind, species) listing the input files, instead of the "
-        "blank_files / species_files / coculture_files blocks of the configuration file",
-    )
-    parser.add_argument(
-        "--batch", metavar="SAMPLES_CSV",
-        help="Batch run: train and predict one model per group of this sample sheet, each in its own folder",
-    )
-    parser.add_argument(
-        "--group-by", nargs="+", default=[], metavar="COLUMN",
-        help="With --batch: sample-sheet columns that define the groups (e.g. timepoint condition); "
-        "within a group, each species combination of the co-cultures gets its own model",
-    )
-    parser.add_argument(
-        "--only", nargs="+", metavar="GROUP",
-        help="With --batch: run only these groups, by the names a --dry-run prints (e.g. to rerun failed groups)",
-    )
-    parser.add_argument(
-        "--set", action="append", default=[], metavar="NAME=VALUE",
-        help="Override a configuration value, e.g. --set seed=7 or --set stain1_train.value=5000; repeatable",
-    )
-    parser.add_argument(
-        "--dry-run", action="store_true", help="Check the inputs and show what would run, without training"
-    )
-    parser.add_argument(
-        "--output", "-o", metavar="FOLDER", help="Folder for the results; overrides output_directory"
-    )
-    parser.add_argument(
-        "--predict-blanks", action="store_true",
-        help="Also predict the blank files, as a control: blank events assigned to a species estimate false positives",
-    )
 
     # Parse the arguments
     args = parser.parse_args()
-    if (args.group_by or args.only) and not args.batch:
-        parser.error("--group-by and --only need --batch")
-    if args.batch and args.samples:
-        parser.error("use either --batch or --samples")
-
-    # Output redirected to a file on Windows uses a legacy code page, which cannot write the
-    # Keras progress bar; replace such characters instead of stopping the run
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
 
     print(f"CellScanner v{__version__}")
-    if args.batch:
-        try:
-            sys.exit(run_batch(args))
-        except (ValueError, FileNotFoundError) as e:
-            sys.exit(f"ERROR: {e}")
-
-    try:
-        cs = CellScannerCLI(args)
-    except (ValueError, FileNotFoundError) as e:
-        sys.exit(f"ERROR: {e}")
-
-    if args.dry_run:
-        if cs.model is None:
-            print(f"Would train on {len(cs.blank_files)} blank file(s) and monocultures of "
-                  + ", ".join(f"{sp} ({len(files)} files)" for sp, files in cs.all_species.items()))
-        else:
-            print(f"Would use the trained model in {cs.prev_trained_model}")
-        print(f"Would predict {len(cs.coculture_files)} co-culture file(s); results in {cs.output_dir}")
-        print("Dry run: nothing was trained. Remove --dry-run to run.")
-        sys.exit(0)
+    cs = CellScannerCLI(args)
 
     if cs.model is None:
         cs.train_model()
