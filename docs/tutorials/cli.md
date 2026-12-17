@@ -222,6 +222,13 @@ python cellscanner/CellscannerCLI.py -c my_config.yml --set seed=7 --set nn_blan
 ```
 
 The changed settings are recorded in `config_used.yml` and `run_parameters.yml`.
+`--output FOLDER` is a shortcut for the results folder (`output_directory`).
+
+### Blanks as a control
+
+With `--predict-blanks` (or `predict_blanks: value: true`), the blank files are predicted too, next to the co-cultures.
+A blank contains no cells, so blank events that CellScanner assigns to a species are false positives:
+their share is a simple estimate of how often background is counted as cells.
 
 
 ## Sample sheets
@@ -268,6 +275,7 @@ python cellscanner/CellscannerCLI.py -c my_config.yml --batch samples.csv --grou
 - Within each part, every combination of species among the co-cultures gets its own model, trained on the
   monocultures of exactly those species: co-cultures of A+B and of A+C are analysed with two models.
 - The training and prediction settings come from the configuration file (and `--set`); `prev_trained_model` must be empty.
+  Use `--output` for the results folder and `--predict-blanks` to predict each group's blanks as a control.
 
 Use `--dry-run` first: it lists the groups with their numbers of monocultures, co-cultures and blanks, and stops with
 a message if a group lacks monocultures or blanks.

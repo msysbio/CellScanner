@@ -27,8 +27,10 @@ These issues were found through the batch-analysis runner proposed in PR #40, wh
 - CLI: **batch runs** (`--batch samples.csv --group-by …`): one model per group of a sample sheet and per species
   combination of its co-cultures, each in its own folder, with `batch_status.csv`; a failing group does not stop
   the others.
-- CLI: `--dry-run` to check the inputs and show what would run, and `--set name=value` to change settings
-  for one run.
+- CLI: `--dry-run` to check the inputs and show what would run, `--set name=value` to change settings
+  for one run, and `--output` for the results folder.
+- `--predict-blanks` / `predict_blanks`: predict the blank files too, as a control; blank events assigned to
+  a species estimate false positives.
 - With uncertainty filtering, counts without it are also saved (`unfiltered_counts.csv`,
   `merged_unfiltered_counts.csv`), from the same run.
 - `config_used.yml` now holds the configuration actually used, including `--set` changes and sample-sheet files.

@@ -33,6 +33,7 @@ class CellScannerCLI:
         if conf is None:
             conf = load_yaml(args.config)
             apply_overrides(conf, getattr(args, "set", None))
+            apply_cli_options(conf, args)
         self.samples_file = getattr(args, "samples", None) or (conf.get("samples") or {}).get("path")
         if self.samples_file:
             from scripts.samples import apply_samples, read_samples
@@ -90,6 +91,15 @@ class CellScannerCLI:
         # Coculture files
         coc_directories = conf.get("coculture_files").get("directories")
         self.coculture_files = parse_dicts(coc_directories, "coculture_files")
+
+        # Optionally predict the blanks too, as a control: events assigned to a species estimate false positives
+        if (conf.get("predict_blanks") or {}).get("value"):
+            if self.prev_trained_model is not None:
+                raise ValueError("predict_blanks needs the blank files, which are only read when training a model.")
+            self.coculture_files = set(self.coculture_files) | set(self.blank_files)
+            names = [os.path.splitext(os.path.basename(f))[0].casefold() for f in self.coculture_files]
+            if len(set(names)) != len(names):
+                raise ValueError("With predict_blanks, blank and co-culture files need distinct file names.")
 
         # Prediction parameters
         self.x_axis = get_param_value("x_axis", conf)
@@ -301,6 +311,14 @@ def apply_overrides(conf: dict, overrides: list | None):
         conf[name] = entry
 
 
+def apply_cli_options(conf: dict, args):
+    """Applies the --output and --predict-blanks options to a configuration."""
+    if getattr(args, "output", None):
+        conf["output_directory"] = {"path": args.output}
+    if getattr(args, "predict_blanks", False):
+        conf["predict_blanks"] = {"value": True}
+
+
 def run_batch(args):
     """
     Batch run: splits a sample sheet into groups and trains and predicts each group separately,
@@ -317,6 +335,7 @@ def run_batch(args):
 
     base = load_yaml(args.config)
     apply_overrides(base, args.set)
+    apply_cli_options(base, args)
     if (base.get("prev_trained_model") or {}).get("path"):
         raise ValueError("Batch runs train one model per group: leave prev_trained_model empty.")
     samples = read_samples(args.batch)
@@ -559,6 +578,13 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--dry-run", action="store_true", help="Check the inputs and show what would run, without training"
+    )
+    parser.add_argument(
+        "--output", "-o", metavar="FOLDER", help="Folder for the results; overrides output_directory"
+    )
+    parser.add_argument(
+        "--predict-blanks", action="store_true",
+        help="Also predict the blank files, as a control: blank events assigned to a species estimate false positives",
     )
 
     # Parse the arguments
