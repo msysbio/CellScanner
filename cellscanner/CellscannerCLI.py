@@ -340,6 +340,11 @@ def run_batch(args):
         raise ValueError("Batch runs train one model per group: leave prev_trained_model empty.")
     samples = read_samples(args.batch)
     groups = group_samples(samples, args.group_by)
+    if args.only:
+        unknown = sorted(set(args.only) - {g[0] for g in groups})
+        if unknown:
+            raise ValueError(f"--only: unknown group(s) {unknown}; the groups are {[g[0] for g in groups]}.")
+        groups = [g for g in groups if g[0] in args.only]
 
     print(f"{len(groups)} group(s) from {args.batch}" + (f", grouped by {', '.join(args.group_by)}" if args.group_by else ""))
     for group_id, members in groups:
@@ -573,6 +578,10 @@ if __name__ == "__main__":
         "within a group, each species combination of the co-cultures gets its own model",
     )
     parser.add_argument(
+        "--only", nargs="+", metavar="GROUP",
+        help="With --batch: run only these groups, by the names a --dry-run prints (e.g. to rerun failed groups)",
+    )
+    parser.add_argument(
         "--set", action="append", default=[], metavar="NAME=VALUE",
         help="Override a configuration value, e.g. --set seed=7 or --set stain1_train.value=5000; repeatable",
     )
@@ -589,8 +598,8 @@ if __name__ == "__main__":
 
     # Parse the arguments
     args = parser.parse_args()
-    if args.group_by and not args.batch:
-        parser.error("--group-by needs --batch")
+    if (args.group_by or args.only) and not args.batch:
+        parser.error("--group-by and --only need --batch")
     if args.batch and args.samples:
         parser.error("use either --batch or --samples")
 

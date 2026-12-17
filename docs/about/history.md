@@ -31,11 +31,15 @@ These issues were found through the batch-analysis runner proposed in PR #40, wh
   for one run, and `--output` for the results folder.
 - `--predict-blanks` / `predict_blanks`: predict the blank files too, as a control; blank events assigned to
   a species estimate false positives.
+- `--only GROUP …` to run or rerun selected groups of a batch.
+- A batch analysis tutorial, with example settings, a sample-sheet template and a ready sample sheet for the
+  test files in `Testfiles/batch/`.
 - With uncertainty filtering, counts without it are also saved (`unfiltered_counts.csv`,
   `merged_unfiltered_counts.csv`), from the same run.
 - `config_used.yml` now holds the configuration actually used, including `--set` changes and sample-sheet files.
 
-Sample sheets and batch runs are based on the batch-analysis runner by ZhouXJCDC (PR #40).
+Sample sheets, batch runs and the batch tutorial are based on the batch-analysis runner and tutorial by ZhouXJCDC (PR #40),
+who also corrected the number of nearest neighbours in the CLI tutorial (49, not 50) and a path in `Testfiles/README.md`.
 
 
 ## 2.1.0

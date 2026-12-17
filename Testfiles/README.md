@@ -27,20 +27,14 @@ Files taken from: https://flowrepository.org/public_experiment_representations/4
 
 ## Tricks for the `config.yml` file
 
-To give an example of how to fill in the `config.yml` file, we keep the same files 
-under different folders specifying what they stand for:
-
-- `blanks`
-- `monocultures`
-- `cocultures`
-
-You can now set 
+If you keep the blanks, monocultures and co-cultures in separate folders,
+for instance `blanks`, `monocultures` and `cocultures`, you can set 
 
 ```yaml
 blank_files:
   directories:
     - directory:
-        path: ./Testfiles/banks
+        path: ./Testfiles/blanks
         filenames:
 ```
 
@@ -70,3 +64,16 @@ species_files:
 
 It is **essential** you give the exact same name (in our case `BH`) to the .fcs files of the same species, and to 
 provide them **in the same order**.
+
+
+## Batch runs
+
+`batch/` holds the files for the [batch analysis tutorial](../docs/tutorials/batch.md):
+
+- `settings.yml`: settings for batch runs (the GUI defaults, with uncertainty filtering on, gating off and the blanks predicted as a control);
+- `samples_template.csv`: an example sample sheet, to copy and fill in with your own files;
+- `samples_test48.csv`: a ready sample sheet for the test files above.
+
+```bash
+python cellscanner/CellscannerCLI.py -c Testfiles/batch/settings.yml --batch Testfiles/batch/samples_test48.csv --group-by timepoint condition --output results_test48
+```
