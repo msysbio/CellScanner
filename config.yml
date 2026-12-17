@@ -72,6 +72,15 @@ coculture_files:
     If a `path` has no `filenames`, all .fcs files in the `path` will be used.
     You can use both relative paths and paths based on the home directory (~).
 
+samples:
+  path:
+  required: false
+  description: >
+    (optional) A sample sheet: a CSV file with the columns file, kind (blank, mono, coculture or skip) and species,
+    listing the input files instead of blank_files, species_files and coculture_files above.
+    File paths are absolute or relative to the sample sheet's folder. See the CLI tutorial.
+  type: str
+
 prev_trained_model:
   path: 
   required: false

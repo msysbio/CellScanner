@@ -203,6 +203,82 @@ events of each file pass the gating and how many of each class are kept after th
 If a gating threshold leaves no events in a file, or the filtering leaves a class with almost no events,
 CellScanner stops and tells you which file or class is affected. Revisit the thresholds in that case.
 
+### Checking before running
+
+Add `--dry-run` to check the configuration and input files and see what would be trained and predicted,
+without training anything:
+
+```bash
+python cellscanner/CellscannerCLI.py -c my_config.yml --dry-run
+```
+
+### Changing settings from the command line
+
+`--set` changes a setting for one run without editing the configuration file, and can be repeated.
+`name=value` sets a parameter's `value`; `name.key=value` sets another of its keys:
+
+```bash
+python cellscanner/CellscannerCLI.py -c my_config.yml --set seed=7 --set nn_blank=15 --set stain1_train.value=5000
+```
+
+The changed settings are recorded in `config_used.yml` and `run_parameters.yml`.
+
+
+## Sample sheets
+
+Instead of the `blank_files`, `species_files` and `coculture_files` blocks, you can list your input files
+in a CSV table, a *sample sheet*, with the columns `file`, `kind` and `species`:
+
+```text
+file,kind,species
+CS2TutorialFiles/01-t12_d50_wc_btri_control-H7.fcs,blank,
+CS2TutorialFiles/01-t12_d50_wc_btA-D1.fcs,mono,BT
+CS2TutorialFiles/01-t12_d50_wc_riA-D4.fcs,mono,RI
+CS2TutorialFiles/01-t12_d50_wc_btriA-D7.fcs,coculture,BT+RI
+```
+
+- `file`: the `.fcs` file, absolute or relative to the sample sheet's folder;
+- `kind`: `blank`, `mono` (monoculture), `coculture`, or `skip` to leave a row out;
+- `species`: one species for a monoculture, all species separated by `+` for a co-culture, empty for a blank.
+
+Any other columns, such as `timepoint`, `condition` or `notes`, are kept. Excel's `;`-separated CSV works too.
+Give the sample sheet with `--samples`, or as `samples: path:` in the configuration file:
+
+```bash
+python cellscanner/CellscannerCLI.py -c my_config.yml --samples samples.csv
+```
+
+CellScanner checks the sheet before running: missing files, duplicate rows, a monoculture with more than one species,
+or a blank with a species all stop the run with a message naming the row. A copy is saved as `samples_used.csv`.
+
+
+## Batch runs
+
+A model only knows the species it was trained on, so co-cultures with different species need different models.
+A batch run does this automatically: it splits a sample sheet into groups and trains and predicts each group
+separately, in its own folder.
+
+```bash
+python cellscanner/CellscannerCLI.py -c my_config.yml --batch samples.csv --group-by timepoint condition
+```
+
+- `--group-by` names sample-sheet columns that split the samples, e.g. `timepoint` and `condition`.
+  Each group uses only the blanks and monocultures with the same values. Write `*` in a grouping column for a blank
+  or monoculture shared by all groups.
+- Within each part, every combination of species among the co-cultures gets its own model, trained on the
+  monocultures of exactly those species: co-cultures of A+B and of A+C are analysed with two models.
+- The training and prediction settings come from the configuration file (and `--set`); `prev_trained_model` must be empty.
+
+Use `--dry-run` first: it lists the groups with their numbers of monocultures, co-cultures and blanks, and stops with
+a message if a group lacks monocultures or blanks.
+
+The results go to `output_directory/Batch_<date>_<time>/`, with one folder per group, named after its group values and
+species (e.g. `T48__C1__BT+RI`), containing its `config.yml`, `model/` and `Prediction_…/` folder as in a single run.
+`batch_status.csv` lists every group with `finished` or `failed` and the error. A failing group, e.g. one whose files
+lack a gating channel, does not stop the others; its details are in the group's `error.log`.
+
+Batch runs are based on the batch-analysis runner contributed by ZhouXJCDC.
+
 
 ## Output
 
@@ -219,7 +295,9 @@ In `output_directory` you will find:
   the `gated/`, `heterogeneity_results/` and `uncertainty_counts/` subfolders and, for several samples,
   **`merged_prediction_counts.csv`**. In addition:
   - `run_parameters.yml` lists every setting of the run, including the CellScanner version and the training settings of the model used;
-  - `config_used.yml` is a copy of the configuration file you ran with.
+  - `config_used.yml` holds the configuration used, including `--set` changes and the files of a sample sheet;
+  - with uncertainty filtering, `unfiltered_counts.csv` per sample (and `merged_unfiltered_counts.csv`) gives the
+    counts without it, i.e. every event counted under the class the model predicted, without `Unknown`.
 
 With both stains, `prediction_counts.csv` has `<species>_live`, `<species>_dead` and `<species>_debris` rows for every species,
 plus `Blank` (events resembling the cell-free medium) and `Unknown` (uncertain events).

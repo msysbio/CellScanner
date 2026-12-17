@@ -20,6 +20,21 @@ Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/t
 
 These issues were found through the batch-analysis runner proposed in PR #40, which worked around them.
 
+### Added
+
+- CLI: **sample sheets**: a CSV with the columns `file`, `kind` and `species` (`--samples`, or `samples:` in
+  `config.yml`) instead of the directory blocks, checked row by row before running.
+- CLI: **batch runs** (`--batch samples.csv --group-by …`): one model per group of a sample sheet and per species
+  combination of its co-cultures, each in its own folder, with `batch_status.csv`; a failing group does not stop
+  the others.
+- CLI: `--dry-run` to check the inputs and show what would run, and `--set name=value` to change settings
+  for one run.
+- With uncertainty filtering, counts without it are also saved (`unfiltered_counts.csv`,
+  `merged_unfiltered_counts.csv`), from the same run.
+- `config_used.yml` now holds the configuration actually used, including `--set` changes and sample-sheet files.
+
+Sample sheets and batch runs are based on the batch-analysis runner by ZhouXJCDC (PR #40).
+
 
 ## 2.1.0
 

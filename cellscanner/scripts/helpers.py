@@ -292,18 +292,22 @@ def merge_prediction_results(output_dir, prediction_type):
     :param prediction_type: Type of CellScanner output file; 'prediction' (counts) or 'uncertainty' (heretogeneity)
     """
 
-    if prediction_type not in ["prediction", "uncertainty"]:
+    if prediction_type not in ["prediction", "unfiltered", "uncertainty"]:
         raise ValueError(
-            "Please provide a valide prediction_type: 'prediction|uncertainty'"
+            "Please provide a valide prediction_type: 'prediction|unfiltered|uncertainty'"
         )
 
-    if prediction_type == "prediction":
-        patterns = [
-            f"{prediction_type}_counts",
-            "state_counts",
-            "dead_counts",
-            "cell_counts",
-        ]
+    if prediction_type in ["prediction", "unfiltered"]:
+        patterns = (
+            ["unfiltered_counts"]
+            if prediction_type == "unfiltered"
+            else [
+                "prediction_counts",
+                "state_counts",
+                "dead_counts",
+                "cell_counts",
+            ]
+        )
 
         # Loop through all files in the directory
         dfs = []
