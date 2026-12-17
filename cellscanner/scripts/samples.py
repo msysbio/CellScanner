@@ -7,8 +7,9 @@ Based on the batch-analysis runner by ZhouXJCDC (msysbio/CellScanner#40).
 A sample sheet needs the columns ``file``, ``kind`` and ``species``:
 
 - ``file``: path to the .fcs file, absolute or relative to the sample sheet's folder;
-- ``kind``: ``blank``, ``mono`` (monoculture), ``coculture``, or ``skip`` to ignore the row;
-- ``species``: one species for a monoculture, two or more separated by ``+`` for a co-culture,
+- ``kind``: ``blank``, ``mono`` (monoculture), ``coculture``, ``reference`` (a monoculture used only for the
+  misclassification correction, not for training), or ``skip`` to ignore the row;
+- ``species``: one species for a monoculture or reference, two or more separated by ``+`` for a co-culture,
   empty for a blank.
 
 Any other columns (e.g. ``timepoint``, ``condition``, ``notes``) are kept and can be used to group samples.
@@ -21,7 +22,7 @@ import re
 from pathlib import Path
 
 REQUIRED_COLUMNS = ("file", "kind", "species")
-KINDS = ("blank", "mono", "coculture")
+KINDS = ("blank", "mono", "coculture", "reference")
 SHARED = "*"
 
 
@@ -72,8 +73,8 @@ def read_samples(path):
         species = tuple(sorted(s.strip() for s in row["species"].split("+") if s.strip()))
         if kind == "blank" and species:
             raise ValueError(f"Sample sheet row {line}: leave species empty for a blank.")
-        if kind == "mono" and len(species) != 1:
-            raise ValueError(f"Sample sheet row {line}: a monoculture needs exactly one species.")
+        if kind in ("mono", "reference") and len(species) != 1:
+            raise ValueError(f"Sample sheet row {line}: a {kind} sample needs exactly one species.")
         if kind == "coculture" and (len(species) < 2 or len(set(species)) != len(species)):
             raise ValueError(
                 f"Sample sheet row {line}: a co-culture needs two or more different species, separated by '+'."
@@ -115,6 +116,10 @@ def apply_samples(conf, samples):
     conf["blank_files"] = directory_entries(by_kind["blank"])
     conf["species_files"] = directory_entries(by_kind["mono"], with_species=True)
     conf["coculture_files"] = directory_entries(by_kind["coculture"])
+    if by_kind["reference"]:
+        conf["reference_files"] = directory_entries(by_kind["reference"], with_species=True)
+    else:
+        conf.pop("reference_files", None)
     return conf
 
 
@@ -124,7 +129,8 @@ def group_samples(samples, group_by=()):
 
     Samples are first split by the values of the ``group_by`` columns. Within each part, every combination of
     species found among the co-cultures becomes a group, with the monocultures of exactly those species and the
-    part's blanks. Blanks and monocultures with ``*`` in a grouping column are shared by all parts.
+    part's blanks. Blanks and monocultures with ``*`` in a grouping column are shared by all parts. Reference
+    monocultures (for the misclassification correction) are assigned like monocultures.
 
     :param samples: Samples as returned by :func:`read_samples`
     :param group_by: Names of the columns to group by
@@ -156,6 +162,9 @@ def group_samples(samples, group_by=()):
             references = [
                 s for s in samples if s["kind"] == "mono" and matches(s, part) and s["species"][0] in combination
             ]
+            correction_refs = [
+                s for s in samples if s["kind"] == "reference" and matches(s, part) and s["species"][0] in combination
+            ]
             missing = sorted(set(combination) - {s["species"][0] for s in references})
             if missing:
                 raise ValueError(f"Group {label}, {'+'.join(combination)}: no monocultures for {missing}.")
@@ -169,7 +178,7 @@ def group_samples(samples, group_by=()):
                 )
             group_id = "__".join([*part, "+".join(combination)])
             group_id = re.sub(r"[^A-Za-z0-9+_.-]", "_", group_id)
-            groups.append((group_id, references + blanks + mixtures))
+            groups.append((group_id, references + correction_refs + blanks + mixtures))
 
     ids = [g[0] for g in groups]
     clashes = sorted({i for i in ids if ids.count(i) > 1})

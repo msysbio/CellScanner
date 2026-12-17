@@ -50,6 +50,12 @@ These issues were found by ZhouXJCDC while preparing the batch-analysis runner p
   `merged_unfiltered_counts.csv`), from the same run.
 - `config_used.yml` now holds the configuration actually used, including `--set` changes and sample-sheet files.
 
+- **Misclassification correction** (`--correct` / `correction`): the co-cultures' composition corrected with the
+  recall rates of reference monocultures predicted with the same model (adjusted classify-and-count), written as
+  `corrected_composition.csv` and `recall_matrix.csv` next to the unchanged counts, with warnings when it is unreliable.
+  Held-out reference monocultures can be given as `reference_files` or as `reference` rows in a sample sheet.
+  Based on the correction developed and validated by ZhouXJCDC.
+
 Sample sheets, batch runs and the batch tutorial are based on the batch-analysis runner and tutorial by ZhouXJCDC (PR #40),
 who also corrected the number of nearest neighbours in the CLI tutorial (49, not 50) and a path in `Testfiles/README.md`.
 

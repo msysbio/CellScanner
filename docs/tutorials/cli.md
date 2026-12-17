@@ -213,6 +213,11 @@ without training anything:
 python cellscanner/CellscannerCLI.py -c my_config.yml --dry-run
 ```
 
+### Correcting for misclassification
+
+`--correct` also corrects the composition of the co-cultures for misclassification, using the recall rates of
+monocultures predicted with the same model. The raw counts are not changed. See the [correction tutorial](./correction.md).
+
 ### Changing settings from the command line
 
 `--set` changes a setting for one run without editing the configuration file, and can be repeated.
@@ -246,7 +251,8 @@ CS2TutorialFiles/01-t12_d50_wc_btriA-D7.fcs,coculture,BT+RI
 ```
 
 - `file`: the `.fcs` file, absolute or relative to the sample sheet's folder;
-- `kind`: `blank`, `mono` (monoculture), `coculture`, or `skip` to leave a row out;
+- `kind`: `blank`, `mono` (monoculture), `coculture`, `reference` (a monoculture used only for the
+  [misclassification correction](./correction.md), not for training), or `skip` to leave a row out;
 - `species`: one species for a monoculture, all species separated by `+` for a co-culture, empty for a blank.
 
 Any other columns, such as `timepoint`, `condition` or `notes`, are kept. Excel's `;`-separated CSV works too.

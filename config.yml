@@ -81,6 +81,15 @@ samples:
     File paths are absolute or relative to the sample sheet's folder. See the CLI tutorial.
   type: str
 
+reference_files:
+  directories:
+  required: false
+  description: >
+    (optional) Monocultures used only for the misclassification correction (see `correction`), not for training:
+    held-out wells of each species, grown and measured with the co-cultures. Same structure as species_files,
+    with species_names. Species without reference files use their training monocultures, which gives optimistic
+    recalls and too small a correction.
+
 prev_trained_model:
   path: 
   required: false
@@ -196,6 +205,19 @@ seed:
     Re-run with a few different seeds to check how stable your results are.
     Note that a fixed seed makes UMAP run single-threaded.
   type: int
+
+correction:
+  value: false
+  required: false
+  default: false
+  description: >
+    Also correct the composition of the co-cultures for misclassification (adjusted classify-and-count):
+    the reference monocultures (reference_files, or else the training monocultures) are predicted with the same
+    model and settings, their recall rates form the recall matrix, and the co-culture counts are corrected with it.
+    The raw counts are not changed; corrected_composition.csv and recall_matrix.csv are written next to them.
+    It assumes events are misclassified as often in the co-cultures as in the monocultures: see the correction
+    tutorial for when this holds.
+  type: bool
 
 predict_blanks:
   value: false

@@ -26,6 +26,7 @@ CellScanner
    tutorials/gui
    tutorials/cli
    tutorials/batch
+   tutorials/correction
 
 
 .. toctree::

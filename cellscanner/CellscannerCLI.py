@@ -94,6 +94,19 @@ class CellScannerCLI:
         # Coculture files
         coc_directories = conf.get("coculture_files").get("directories")
         self.coculture_files = parse_dicts(coc_directories, "coculture_files")
+        self.mixture_files = set(self.coculture_files)  # the co-cultures proper, without blanks or references
+
+        # Misclassification correction: monocultures predicted only to measure the recalls
+        self.correction = bool((conf.get("correction") or {}).get("value"))
+        self.reference_files = {}
+        reference_dirs = (conf.get("reference_files") or {}).get("directories")
+        if reference_dirs:
+            _, self.reference_files = parse_dicts(reference_dirs, "reference_files", "species_names")
+        if self.correction and self.prev_trained_model is not None and not self.reference_files:
+            raise ValueError(
+                "The correction with a previously trained model needs reference monocultures (reference_files, or "
+                "'reference' rows in a sample sheet), as the training monocultures are not read."
+            )
 
         # Optionally predict the blanks too, as a control: events assigned to a species estimate false positives
         if (conf.get("predict_blanks") or {}).get("value"):
@@ -233,7 +246,16 @@ class CellScannerCLI:
         if not all([self.model, self.scaler, self.le]):
             raise ValueError("Please ensure a trained model, scaler, and label encoder are provided before predicting cocultures.")
 
-        multiple_cocultures = True if len(self.coculture_files) > 1 else False
+        prediction_files = set(self.coculture_files)
+        references, sources = {}, {}
+        if self.correction:
+            references, sources = self._correction_references()
+            prediction_files |= {f for files in references.values() for f in files}
+            names = [os.path.splitext(os.path.basename(f))[0].casefold() for f in prediction_files]
+            if len(set(names)) != len(names):
+                raise ValueError("For the correction, reference monocultures and co-cultures need distinct file names.")
+
+        multiple_cocultures = True if len(prediction_files) > 1 else False
         self.predict_dir = time_based_dir(
             prefix="Prediction",
             base_path=self.output_dir,
@@ -247,7 +269,7 @@ class CellScannerCLI:
         if self.samples_file:
             shutil.copy(self.samples_file, os.path.join(self.predict_dir, "samples_used.csv"))
 
-        for sample_file in sorted(self.coculture_files):
+        for sample_file in sorted(prediction_files):
 
             sample_id = os.path.basename(sample_file)
             sample, _ = os.path.splitext(sample_id)
@@ -303,6 +325,63 @@ class CellScannerCLI:
             print("Merge prediction and uncertainties single file.")
             merge_prediction_results(self.predict_dir, "uncertainty")
 
+        if self.correction:
+            self._write_correction(references, sources)
+
+    def _correction_references(self):
+        """
+        Reference monocultures for the recalls of each species of the model: the held-out reference files if given
+        for that species, otherwise its training monocultures.
+
+        :return: ``{species: [files]}`` and ``{species: "held-out" | "training"}``
+        """
+        species = [c for c in self.le.classes_ if c != "Blank"]
+        training = getattr(self, "all_species", None) or {}
+        references, sources = {}, {}
+        for name in species:
+            if self.reference_files.get(name):
+                references[name], sources[name] = sorted(self.reference_files[name]), "held-out"
+            elif training.get(name):
+                references[name], sources[name] = sorted(training[name]), "training"
+        missing = [name for name in species if name not in references]
+        if missing:
+            raise ValueError(f"The correction needs reference monocultures for every species of the model; none for {missing}.")
+        return references, sources
+
+    def _write_correction(self, references, sources):
+        """Corrects the co-cultures' composition for misclassification and writes the tables next to the counts."""
+        import pandas as pd
+
+        from scripts.correction import run_correction
+
+        def counts_of(file, kind):
+            stem = os.path.splitext(os.path.basename(file))[0]
+            return pd.read_csv(os.path.join(self.predict_dir, f"{stem}_{kind}.csv"), index_col=0)["count"]
+
+        kinds = [("prediction_counts", "")]
+        if self.filter_out_uncertain:
+            kinds.append(("unfiltered_counts", "_unfiltered"))
+        pd.DataFrame(
+            [{"species": s, "source": sources[s], "files": ";".join(os.path.basename(f) for f in files)}
+             for s, files in references.items()]
+        ).to_csv(os.path.join(self.predict_dir, "correction_references.csv"), index=False)
+
+        self.correction_tables = {}
+        for kind, suffix in kinds:
+            samples = {os.path.splitext(os.path.basename(f))[0]: counts_of(f, kind) for f in sorted(self.mixture_files)}
+            refs = {s: [counts_of(f, kind) for f in files] for s, files in references.items()}
+            table, matrix, warnings = run_correction(samples, refs, sources)
+            table.to_csv(os.path.join(self.predict_dir, f"corrected_composition{suffix}.csv"), index=False)
+            matrix.round(5).to_csv(os.path.join(self.predict_dir, f"recall_matrix{suffix}.csv"))
+            if warnings:
+                with open(os.path.join(self.predict_dir, f"correction_warnings{suffix}.txt"), "w") as f:
+                    f.write("\n".join(warnings) + "\n")
+            label = "unfiltered counts" if suffix else "counts"
+            print(f"Corrected composition ({label}): {os.path.join(self.predict_dir, f'corrected_composition{suffix}.csv')}")
+            for warning in warnings:
+                print(f"WARNING (correction, {label}): {warning}")
+            self.correction_tables[suffix or "filtered"] = table
+
 
 def apply_overrides(conf: dict, overrides: list | None):
     """
@@ -328,6 +407,8 @@ def apply_cli_options(conf: dict, args):
         conf["output_directory"] = {"path": args.output}
     if getattr(args, "predict_blanks", False):
         conf["predict_blanks"] = {"value": True}
+    if getattr(args, "correct", False):
+        conf["correction"] = {"value": True}
 
 
 def run_batch(args):
@@ -359,8 +440,9 @@ def run_batch(args):
 
     print(f"{len(groups)} group(s) from {args.batch}" + (f", grouped by {', '.join(args.group_by)}" if args.group_by else ""))
     for group_id, members in groups:
-        counts = {k: sum(m["kind"] == k for m in members) for k in ("mono", "coculture", "blank")}
-        print(f"  {group_id}: {counts['mono']} monocultures, {counts['coculture']} co-cultures, {counts['blank']} blanks")
+        counts = {k: sum(m["kind"] == k for m in members) for k in ("mono", "coculture", "blank", "reference")}
+        refs = f", {counts['reference']} references" if counts["reference"] else ""
+        print(f"  {group_id}: {counts['mono']} monocultures, {counts['coculture']} co-cultures, {counts['blank']} blanks{refs}")
     if args.dry_run:
         print("Dry run: nothing was trained. Remove --dry-run to run the batch.")
         return 0
@@ -372,6 +454,7 @@ def run_batch(args):
     print(f"Results: {batch_dir}")
 
     failed = 0
+    corrected = []
     with open(os.path.join(batch_dir, "batch_status.csv"), "w", newline="") as status_file:
         status = csv.writer(status_file)
         status.writerow(["group", "status", "monocultures", "cocultures", "blanks", "folder", "error"])
@@ -393,6 +476,8 @@ def run_batch(args):
                 cs = CellScannerCLI(argparse.Namespace(config=config_path), conf=conf)
                 cs.train_model()
                 cs.predict_coculture()
+                for mode, table in (getattr(cs, "correction_tables", None) or {}).items():
+                    corrected.append(table.assign(group=group_id, counts=mode))
             except Exception as e:
                 failed += 1
                 error = f"{type(e).__name__}: {e}"
@@ -411,6 +496,13 @@ def run_batch(args):
             status.writerow([group_id, "failed" if error else "finished", *counts, group_dir, error])
             status_file.flush()
 
+    if corrected:
+        import pandas as pd
+
+        table = pd.concat(corrected, ignore_index=True)
+        table[["group", "counts"] + [c for c in table.columns if c not in ("group", "counts")]].to_csv(
+            os.path.join(batch_dir, "corrected_composition.csv"), index=False
+        )
     print(f"\n{len(groups) - failed} of {len(groups)} group(s) finished; see {batch_dir}/batch_status.csv")
     return 1 if failed else 0
 
@@ -615,6 +707,11 @@ if __name__ == "__main__":
         "--output", "-o", metavar="FOLDER", help="Folder for the results; overrides output_directory"
     )
     parser.add_argument(
+        "--correct", action="store_true",
+        help="Also correct the co-cultures' composition for misclassification, using the recalls of reference "
+        "monocultures predicted with the same model (see the correction tutorial)",
+    )
+    parser.add_argument(
         "--predict-blanks", action="store_true",
         help="Also predict the blank files, as a control: blank events assigned to a species estimate false positives",
     )
@@ -651,6 +748,10 @@ if __name__ == "__main__":
         else:
             print(f"Would use the trained model in {cs.prev_trained_model}")
         print(f"Would predict {len(cs.coculture_files)} co-culture file(s); results in {cs.output_dir}")
+        if cs.correction:
+            held_out = sorted(cs.reference_files)
+            print("Correction: recalls from held-out references for " + (", ".join(held_out) or "no species")
+                  + "; other species use their training monocultures")
         print("Dry run: nothing was trained. Remove --dry-run to run.")
         sys.exit(0)
 
