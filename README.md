@@ -103,30 +103,35 @@ For the new features that have been added, a manuscript is in process. :pencil:
 
 ## Docker
 
-The image runs both the GUI and the CLI. Mount the directory with your input files to `/media`
-in the container: CellScanner reads its inputs from there and writes its findings back to it.
+The image runs both the GUI and the CLI. It is built locally from the repository's root folder:
+
+  ```bash
+  docker build -t cellscanner .
+  ```
+
+Mount the directory with your input files to `/media` in the container:
+CellScanner reads its inputs from there and writes its findings back to it.
 
 **GUI** (Linux): first allow local connections to your display, then run the image:
 
   ```bash
   xhost +local:
-  docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v ./Testfiles:/media hariszaf/cell_scanner
+  docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v ./Testfiles:/media cellscanner
   ```
 
 **CLI** (no display needed): put your `config.yml` in the mounted directory and use container paths
 (`/media/...`) for the input files in it:
 
   ```bash
-  docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media hariszaf/cell_scanner cellscanner -c /media/config.yml
+  docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media cellscanner cellscanner -c /media/config.yml
   ```
 
 `--user` makes the output files belong to you rather than to root (Linux). In Windows PowerShell, leave it out and
 write the folder as `-v ${PWD}\Testfiles:/media`.
-Use `cellscanner --version` to check which CellScanner version an image contains.
-
-**Building the image** (tagged with the version in `cellscanner/scripts/__init__.py`):
+Use `docker run --rm cellscanner cellscanner --version` to check which CellScanner version an image contains.
+To keep images of several versions, tag them with the version in `cellscanner/scripts/__init__.py`:
 
   ```bash
   VERSION=$(python -c "exec(open('cellscanner/scripts/__init__.py').read()); print(__version__)")
-  docker build --build-arg CELLSCANNER_VERSION=$VERSION -t hariszaf/cell_scanner:$VERSION -t hariszaf/cell_scanner:latest .
+  docker build --build-arg CELLSCANNER_VERSION=$VERSION -t cellscanner:$VERSION -t cellscanner:latest .
   ```

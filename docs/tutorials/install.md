@@ -75,16 +75,10 @@ whereas in WSL the GUI depends on WSL's support for Linux graphical apps.
 The Docker image contains CellScanner with all its dependencies, for both the GUI and the CLI.
 It needs [Docker](https://docs.docker.com/get-docker/) (Docker Desktop on Windows and macOS).
 
-Get the image, either from Docker Hub:
+Build the image from the repository's root folder (this takes a few minutes the first time):
 
 ```bash
-docker pull hariszaf/cell_scanner
-```
-
-or by building it from the repository's root folder:
-
-```bash
-docker build -t hariszaf/cell_scanner .
+docker build -t cellscanner .
 ```
 
 Put your `.fcs` files (and, for the CLI, your configuration file) in one folder and mount it to `/media` in the container:
@@ -93,7 +87,7 @@ CellScanner reads its inputs from there and writes its results back to it.
 **CLI** (on any system; in the configuration file, refer to your files as `/media/...`):
 
 ```bash
-docker run --rm -v ./Testfiles:/media hariszaf/cell_scanner cellscanner -c /media/config.yml
+docker run --rm -v ./Testfiles:/media cellscanner cellscanner -c /media/config.yml
 ```
 
 On Linux, add `--user $(id -u):$(id -g)` so that the result files belong to you rather than to root.
@@ -103,7 +97,7 @@ In Windows PowerShell, write the folder as `-v ${PWD}\Testfiles:/media`.
 
 ```bash
 xhost +local:
-docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v ./Testfiles:/media hariszaf/cell_scanner
+docker run --rm -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix -v ./Testfiles:/media cellscanner
 ```
 
 On Windows and macOS, the GUI in Docker needs an X server (e.g. VcXsrv or XQuartz);

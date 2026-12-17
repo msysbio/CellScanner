@@ -330,11 +330,11 @@ Together with `run_parameters.yml` and `config_used.yml`, this lets you rerun an
 
 ## Using Docker
 
-The CellScanner Docker image includes the CLI. Put your `.fcs` files and configuration file in one folder and mount it to `/media`;
+The CellScanner Docker image includes the CLI; build it as described in [Installation](./install.md). Put your `.fcs` files and configuration file in one folder and mount it to `/media`;
 in the configuration file, refer to the files as `/media/...`, and leave `output_directory` empty, as results go to `/media`:
 
 ```bash
-docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media hariszaf/cell_scanner \
+docker run --rm --user $(id -u):$(id -g) -v ./Testfiles:/media cellscanner \
     cellscanner -c /media/my_config.yml
 ```
 
