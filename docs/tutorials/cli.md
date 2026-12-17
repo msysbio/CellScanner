@@ -143,7 +143,8 @@ filter_out_uncertain:
 
 With `threshold` empty, CellScanner uses the threshold it suggested when training the model (also listed in
 `model_statistics.csv`). You can set your own value instead, or `-1` for half of the maximum entropy.
-When you reuse a model, give a threshold or `-1`.
+When you reuse a model and leave `threshold` empty, CellScanner uses the threshold suggested when that model was trained,
+saved in its folder's `training_parameters.yml`; for models trained with older versions, give a threshold or `-1`.
 
 ### Gating
 

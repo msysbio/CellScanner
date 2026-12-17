@@ -55,10 +55,13 @@ class CellScannerCLI:
 
         # PREVIOUSLY TRAINED MODEL
         self.prev_trained_model = get_param_value("prev_trained_model", conf)
+        self.cs_uncertainty_threshold = None
         if self.prev_trained_model is not None:
             print("Loading model from files..")
             self.model, self.scaler, self.le = load_model_from_files(self.prev_trained_model)
             self.scaling_constant = get_param_value("scaling_constant", conf)
+            # The threshold suggested when this model was trained, used if filter_out_uncertain has no threshold
+            self.cs_uncertainty_threshold = load_suggested_threshold(self.prev_trained_model)
 
         # TRAINING NEW MODEL
         else:
@@ -110,6 +113,14 @@ class CellScannerCLI:
             self.uncertainty_threshold = conf.get("filter_out_uncertain", {}).get("threshold")
         else:
             self.uncertainty_threshold = None
+        if (
+            self.filter_out_uncertain and self.uncertainty_threshold is None
+            and self.prev_trained_model is not None and self.cs_uncertainty_threshold is None
+        ):
+            raise ValueError(
+                "filter_out_uncertain has no threshold and the model folder has no suggested threshold "
+                "(training_parameters.yml). Give filter_out_uncertain.threshold, or -1 for half of the maximum entropy."
+            )
 
         # Gating parameters
         self.gating = get_param_value("gating", conf)
@@ -484,6 +495,18 @@ def parse_dicts(dir_list: [dict], entity: str, names: str=None):
     return (all_files, all_maps) if names else all_files
 
 
+def load_suggested_threshold(model_dir: str):
+    """
+    Uncertainty threshold suggested when the model in ``model_dir`` was trained, as saved in its
+    ``training_parameters.yml``; ``None`` if the file or the entry is missing (models from older versions).
+    """
+    path = os.path.join(model_dir, "training_parameters.yml")
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return (yaml.safe_load(f) or {}).get("suggested_uncertainty_threshold")
+
+
 def get_param_value(param: str, conf: dict):
     """
     Get values of a specific parameter from the YAML configuration file
@@ -602,6 +625,12 @@ if __name__ == "__main__":
         parser.error("--group-by and --only need --batch")
     if args.batch and args.samples:
         parser.error("use either --batch or --samples")
+
+    # Output redirected to a file on Windows uses a legacy code page, which cannot write the
+    # Keras progress bar; replace such characters instead of stopping the run
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
     print(f"CellScanner v{__version__}")
     if args.batch:

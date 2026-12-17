@@ -40,7 +40,9 @@ def time_based_dir(prefix, base_path, multiple_cocultures=False):
         time_dir = os.path.join("/media", time_dir_name)
     else:
         time_dir = os.path.join(base_path, time_dir_name)
-    if os.path.exists(time_dir) and multiple_cocultures is False:
+    # Never reuse the folder of an earlier run in the same minute: its files would be overwritten,
+    # and merged into this run's merged_*.csv files. (multiple_cocultures is kept for compatibility.)
+    if os.path.exists(time_dir):
         base, ext = os.path.splitext(time_dir)
         counter = 1
         while os.path.exists(f"{base}_{counter}{ext}"):
