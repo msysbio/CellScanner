@@ -8,6 +8,19 @@ by `CellscannerCLI.py --version`, and it is recorded in the `run_parameters.yml`
 Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/tags).
 
 
+## Unreleased
+
+### Fixed
+
+- CLI: training no longer crashes when `gating` is `false` (the training stains were left unset).
+- CLI: a species listed in several `directory` entries keeps the files of all of them; before, only the
+  last entry's files were used.
+- CLI: a `directory` entry whose number of `species_names` differs from its number of files now stops
+  with a clear message, instead of silently dropping the extra files or names.
+
+These issues were found through the batch-analysis runner proposed in PR #40, which worked around them.
+
+
 ## 2.1.0
 
 

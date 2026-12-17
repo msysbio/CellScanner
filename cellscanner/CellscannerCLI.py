@@ -9,7 +9,6 @@ import argparse
 import os
 import shutil
 import sys
-from collections import defaultdict
 
 import fcsparser
 import yaml
@@ -93,8 +92,12 @@ class CellScannerCLI:
 
         # Gating parameters
         self.gating = get_param_value("gating", conf)
-        self.stain1_train, self.stain2_train = None, None
-        self.stain1_predict, self.stain2_predict, self.extra_stains = None, None, None
+        # Without gating, stains are empty (channel None), which means "no gate" downstream
+        from scripts.helpers import Stain
+
+        self.stain1_train = self.stain2_train = Stain(channel=None, sign=None, value=None)
+        self.stain1_predict = self.stain2_predict = Stain(channel=None, sign=None, value=None)
+        self.extra_stains = None
         if self.gating:
 
             # Training
@@ -328,17 +331,15 @@ def parse_dicts(dir_list: [dict], entity: str, names: str=None):
                     in the same order as their corresponding filenames so CellScanner can map them."""
                 )
 
-            # Make a list of the files mapping at each species name
-            maps = defaultdict(list)
+            if len(species_names) != len(files):
+                raise ValueError(
+                    f"{entity} in {case_dir_path}: {len(files)} files but {len(species_names)} {names}. "
+                    f"Give one name per file, in the same order as the filenames."
+                )
 
+            # Add the files of this directory to each species' list; a species can span several directories
             for name, file in zip(species_names, files):
-                maps[name].append(file)
-
-            # Convert to regular dict (if needed)
-            maps = dict(maps)
-
-            # Update maps dictionary with maps of running directory
-            all_maps.update(maps)
+                all_maps.setdefault(name, []).append(file)
 
         # Update filenames set with filenames of running directory
         all_files.update(files)
