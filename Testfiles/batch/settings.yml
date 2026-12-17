@@ -1,0 +1,63 @@
+# Settings for CellScanner batch runs (CellscannerCLI.py --batch), contributed by ZhouXJCDC.
+# The GUI defaults, with uncertainty filtering on and gating off.
+# The input files come from the sample sheet and the results folder from --output, so they are not set here.
+# Change only settings that you intend to change, and note why; each group's config.yml records what was used.
+umap_events:
+  value: 1000
+n_neighbors:
+  value: 50
+umap_min_dist:
+  value: 0.0
+scaling_constant:
+  value: 150
+nn_blank:
+  value: 20
+nn_non_blank:
+  value: 25
+folds:
+  value: 0
+epochs:
+  value: 50
+batch_size:
+  value: 32
+early_stopping_patience:
+  value: 10
+seed:
+  value: 42
+exclude_channels:
+  value: []
+gating:
+  value: false
+# These are plot axes. The model uses its available input channels.
+# Change these names to match your FCS channel names if needed (otherwise the first three channels are used).
+x_axis:
+  name: FSC-A
+y_axis:
+  name: SSC-A
+z_axis:
+  name: FITC-A
+# With filtering on, the counts without it are saved too (unfiltered_counts.csv). threshold: null uses the
+# cutoff chosen during training; a number (entropy) or -1 (half the maximum) fixes it.
+filter_out_uncertain:
+  value: true
+  threshold: null
+stain1_train:
+  channel: null
+  sign: null
+  value: null
+stain2_train:
+  channel: null
+  sign: null
+  value: null
+stain1_predict:
+  channel: null
+  sign: null
+  value: null
+stain2_predict:
+  channel: null
+  sign: null
+  value: null
+extra_stains:
+  stains: []
+predict_blanks:
+  value: true

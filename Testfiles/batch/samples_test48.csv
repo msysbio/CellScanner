@@ -1,0 +1,7 @@
+file,timepoint,kind,species,condition,notes
+../BH_mono_48h_100.fcs,T48,mono,BH,C1,
+../BT_mono_48h_100.fcs,T48,mono,BT,C1,
+../FP_mono_48h_100.fcs,T48,mono,FP,C1,
+../RI_mono_48h_100.fcs,T48,mono,RI,C1,
+../coculture1_48h_100.fcs,T48,coculture,BH+BT+FP+RI,C1,
+../control_RCM_48h_100.fcs,T48,blank,,*,RCM medium

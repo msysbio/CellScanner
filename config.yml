@@ -72,6 +72,15 @@ coculture_files:
     If a `path` has no `filenames`, all .fcs files in the `path` will be used.
     You can use both relative paths and paths based on the home directory (~).
 
+samples:
+  path:
+  required: false
+  description: >
+    (optional) A sample sheet: a CSV file with the columns file, kind (blank, mono, coculture or skip) and species,
+    listing the input files instead of blank_files, species_files and coculture_files above.
+    File paths are absolute or relative to the sample sheet's folder. See the CLI tutorial.
+  type: str
+
 prev_trained_model:
   path: 
   required: false
@@ -187,6 +196,16 @@ seed:
     Re-run with a few different seeds to check how stable your results are.
     Note that a fixed seed makes UMAP run single-threaded.
   type: int
+
+predict_blanks:
+  value: false
+  required: false
+  default: false
+  description: >
+    Also predict the blank files, next to the co-cultures, as a control. Blank events assigned to a species
+    are false positives, so their share estimates how often background is counted as cells.
+    Only when training a model (the blank files are not read when a previous model is used).
+  type: bool
 
 exclude_channels:
   value: []
