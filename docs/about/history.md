@@ -18,8 +18,9 @@ Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/t
 - CLI: a `directory` entry whose number of `species_names` differs from its number of files now stops
   with a clear message, instead of silently dropping the extra files or names.
 
-- `requirements.txt` pins `keras==3.5.0`: a fresh installation got Keras 3.16, whose `model.save()` fails with
-  numpy 1.26, so training never finished.
+- `requirements.txt` pins `keras` below 3.16 (`>=3.5.0,<3.16`): a fresh installation got Keras 3.16, whose
+  `model.save()` fails with numpy 1.26, so training never finished. Existing installations with an earlier
+  Keras 3 keep theirs.
 - CLI: reusing a model with uncertainty filtering on and no threshold no longer crashes; the threshold suggested
   when the model was trained (its `training_parameters.yml`) is used.
 - Two runs in the same minute no longer share a `Prediction_<date>_<time>` folder, which overwrote files and mixed
