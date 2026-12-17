@@ -1,0 +1,12 @@
+file,timepoint,kind,species,condition,source_timepoint,notes
+data/example_dataset/blank_1.fcs,T0,blank,,*,T0,Replace every example path and label with your own
+data/example_dataset/A_C1_1.fcs,T0,mono,A,C1,T0,
+data/example_dataset/B_C1_1.fcs,T0,mono,B,C1,T0,
+data/example_dataset/A_C2_1.fcs,T0,mono,A,C2,T0,
+data/example_dataset/B_C2_1.fcs,T0,mono,B,C2,T0,
+data/example_dataset/AB_C1_1.fcs,T0,coculture,A+B,C1,T0,
+data/example_dataset/AB_C1_2.fcs,T0,coculture,A+B,C1,T0,
+data/example_dataset/AB_C1_3.fcs,T0,coculture,A+B,C1,T0,
+data/example_dataset/AB_C2_1.fcs,T0,coculture,A+B,C2,T0,
+data/example_dataset/AB_C2_2.fcs,T0,coculture,A+B,C2,T0,
+data/example_dataset/AB_C2_3.fcs,T0,coculture,A+B,C2,T0,
