@@ -21,6 +21,9 @@ Earlier releases are listed on [GitHub](https://github.com/msysbio/CellScanner/t
 - `requirements.txt` pins `keras` below 3.16 (`>=3.5.0,<3.16`): a fresh installation got Keras 3.16, whose
   `model.save()` fails with numpy 1.26, so training never finished. Existing installations with an earlier
   Keras 3 keep theirs.
+- `requirements.txt` pins `pynndescent==0.6.0` and `numba==0.68.0`, which UMAP uses for its nearest-neighbour
+  search: unpinned, fresh installations got newer versions that change the embedding, and so the counts,
+  with the same seed.
 - CLI: reusing a model with uncertainty filtering on and no threshold no longer crashes; the threshold suggested
   when the model was trained (its `training_parameters.yml`) is used.
 - Two runs in the same minute no longer share a `Prediction_<date>_<time>` folder, which overwrote files and mixed
