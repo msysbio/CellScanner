@@ -359,7 +359,7 @@ class CellScannerCLI:
         """Corrects the co-cultures' composition for misclassification and writes the tables next to the counts."""
         import pandas as pd
 
-        from scripts.correction import run_correction
+        from cellscanner.scripts.correction import run_correction
 
         def counts_of(file, kind):
             stem = os.path.splitext(os.path.basename(file))[0]
