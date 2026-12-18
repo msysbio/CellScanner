@@ -85,6 +85,31 @@ python cellscanner/CellscannerCLI.py -c settings.yml --batch samples.csv --group
 Reference and co-culture files need distinct file names, as their outputs are named after them.
 
 
+### After predicting in the GUI
+
+The GUI does not offer the correction, but you can apply it to its predictions. In **Run Prediction**, select a reference
+monoculture of every species together with your co-cultures, so that they are predicted with the same model and settings.
+The `merged_prediction_counts.csv` of the Prediction folder then has a column per file, named after the file without `.fcs`.
+Run the correction on it with the Python of your CellScanner environment, giving the monoculture column(s) of each species
+and the co-cultures to correct:
+
+```python
+import pandas as pd
+from cellscanner.scripts.correction import run_correction
+
+counts = pd.read_csv("Prediction_<date>/merged_prediction_counts.csv", index_col=0).fillna(0)
+references = {"BT": [counts["BT_mono_C"]], "RI": [counts["RI_mono_C"]]}  # one entry per species of the model
+samples = {"coculture_A": counts["coculture_A"]}                         # the co-cultures to correct
+
+table, matrix, warnings = run_correction(samples, references)
+table.to_csv("corrected_composition.csv", index=False)
+matrix.to_csv("recall_matrix.csv")
+print(*warnings, sep="\n")
+```
+
+List several columns for a species with replicate monocultures (their events are pooled). With uncertainty filtering on,
+use the counts of the same filtering for the references and the co-cultures.
+
 ## Results
 
 The `Prediction_<date>` folder then also has:
